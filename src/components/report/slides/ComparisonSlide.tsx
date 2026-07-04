@@ -18,7 +18,7 @@ interface ComparisonSlideProps {
 }
 
 function CheckMark() {
-  return <span className="text-[18px] font-bold text-[#2B2B2B]">✓</span>;
+  return <span className="text-[20px] font-bold text-[#2B2B2B]">✓</span>;
 }
 
 function PricingCard({
@@ -43,19 +43,19 @@ function PricingCard({
       }`}
     >
       {highlight && (
-        <span className="absolute -right-[4px] -top-[4px] z-10 flex h-[40px] w-[40px] items-center justify-center rounded-full bg-[#F59E0B] text-[18px] shadow-md">
+        <span className="absolute -right-[4px] -top-[4px] z-10 flex h-[44px] w-[44px] items-center justify-center rounded-full bg-[#F59E0B] text-[20px] shadow-md">
           ✓
         </span>
       )}
-      <div className={`${headerBg} px-[20px] py-[14px] text-center`}>
-        <p className="text-[18px] font-bold text-white">{name}</p>
+      <div className={`${headerBg} px-[20px] py-[16px] text-center`}>
+        <p className="text-[20px] font-bold text-white">{name}</p>
       </div>
-      <div className="flex flex-1 flex-col items-center justify-center p-[24px]">
-        <p className="text-[36px] font-bold leading-none text-[#2B2B2B]">
+      <div className="flex flex-1 flex-col items-center justify-center p-[28px]">
+        <p className="text-[40px] font-bold leading-none text-[#2B2B2B]">
           {price}
         </p>
-        <p className="mt-[4px] text-[16px] text-[#6B7280]">บาท/กม.</p>
-        <span className="mt-[16px] rounded-full bg-[#F3F4F6] px-[16px] py-[8px] text-center text-[13px] leading-snug text-[#6B7280]">
+        <p className="mt-[6px] text-[17px] text-[#6B7280]">บาท/กม.</p>
+        <span className="mt-[18px] rounded-full bg-[#F3F4F6] px-[18px] py-[10px] text-center text-[14px] leading-snug text-[#6B7280]">
           {badge}
         </span>
       </div>
@@ -75,21 +75,20 @@ export function ComparisonSlide({ data, calculations }: ComparisonSlideProps) {
       />
 
       <div className="flex flex-1 gap-[24px] overflow-hidden">
-        {/* Feature table */}
-        <div className="flex flex-[3] flex-col overflow-hidden rounded-[12px] border border-[#E5E7EB] bg-white">
-          <table className="w-full text-[14px]">
+        <div className="flex flex-[2.2] flex-col overflow-hidden rounded-[12px] border border-[#E5E7EB] bg-white">
+          <table className="w-full text-[16px]">
             <thead>
               <tr>
-                <th className="bg-[#374151] px-[16px] py-[12px] text-left font-semibold text-white">
+                <th className="bg-[#374151] px-[18px] py-[14px] text-left font-semibold text-white">
                   Feature / Deliverable
                 </th>
-                <th className="bg-[#0869D8] px-[12px] py-[12px] text-center font-semibold text-white">
+                <th className="bg-[#0869D8] px-[14px] py-[14px] text-center font-semibold text-white">
                   NILA
                 </th>
-                <th className="bg-[#374151] px-[12px] py-[12px] text-center font-semibold text-white">
+                <th className="bg-[#374151] px-[14px] py-[14px] text-center font-semibold text-white">
                   คู่เทียบ #1
                 </th>
-                <th className="bg-[#374151] px-[12px] py-[12px] text-center font-semibold text-white">
+                <th className="bg-[#374151] px-[14px] py-[14px] text-center font-semibold text-white">
                   คู่เทียบ #2
                 </th>
               </tr>
@@ -100,19 +99,19 @@ export function ComparisonSlide({ data, calculations }: ComparisonSlideProps) {
                   key={feature.name}
                   className={i % 2 === 0 ? "bg-white" : "bg-[#F9FAFB]"}
                 >
-                  <td className="px-[16px] py-[10px] text-[#2B2B2B]">
+                  <td className="px-[18px] py-[12px] text-[#2B2B2B]">
                     {feature.name}
                   </td>
-                  <td className="bg-[#0869D8]/5 px-[12px] py-[10px] text-center">
+                  <td className="bg-[#0869D8]/8 px-[14px] py-[12px] text-center">
                     {feature.nila ? <CheckMark /> : ""}
                   </td>
                   <td
-                    className={`px-[12px] py-[10px] text-center ${!feature.c1 ? "bg-[#FEE2E2]/50" : ""}`}
+                    className={`px-[14px] py-[12px] text-center ${!feature.c1 ? "bg-[#FEE2E2]/60" : ""}`}
                   >
                     {feature.c1 ? <CheckMark /> : ""}
                   </td>
                   <td
-                    className={`px-[12px] py-[10px] text-center ${!feature.c2 ? "bg-[#FEE2E2]/50" : ""}`}
+                    className={`px-[14px] py-[12px] text-center ${!feature.c2 ? "bg-[#FEE2E2]/60" : ""}`}
                   >
                     {feature.c2 ? <CheckMark /> : ""}
                   </td>
@@ -122,8 +121,7 @@ export function ComparisonSlide({ data, calculations }: ComparisonSlideProps) {
           </table>
         </div>
 
-        {/* Pricing cards */}
-        <div className="flex flex-[1] flex-col gap-[16px]">
+        <div className="flex flex-1 flex-col gap-[16px]">
           <PricingCard
             name="NILA Solutions"
             price={formatPricePerKm(data.nilaPricePerKm)}

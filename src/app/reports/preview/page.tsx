@@ -82,7 +82,7 @@ function PreviewReportContent() {
         </div>
       </div>
 
-      <main className="print-area mx-auto max-w-[1200px] px-6 py-8">
+      <main className="print-area mx-auto max-w-[1200px] px-6 py-8 print:p-0">
         <CutFillReport data={data} />
       </main>
     </div>

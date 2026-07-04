@@ -16,7 +16,7 @@ export function RiskSlide({ data }: RiskSlideProps) {
         subtitle={buildReportSubtitle(data)}
       />
 
-      <div className="flex flex-1 gap-[24px]">
+      <div className="flex flex-1 items-stretch gap-[28px]">
         {data.riskCards.map((card, i) => (
           <RiskCard
             key={i}

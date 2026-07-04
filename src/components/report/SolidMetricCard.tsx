@@ -1,48 +1,164 @@
+import Image from "next/image";
+
 interface SolidMetricCardProps {
   label: string;
-  value: string;
+  amount: string;
+  unit?: string;
   badge?: string;
+  badgePercent?: string;
+  badgeSuffix?: string;
   accent: "blue" | "green" | "brown";
-  icon?: string;
+  iconSrc?: string;
+  layout: "tall" | "stacked";
+  className?: string;
 }
 
-const accentBg = {
-  blue: "bg-[#0869D8]",
-  green: "bg-[#008542]",
-  brown: "bg-[#7C522C]",
+const colors = {
+  blue: {
+    header: "bg-[#0557B8]",
+    body: "bg-[#0869D8]",
+    footer: "bg-[#0557B8]",
+  },
+  green: {
+    header: "bg-[#006B35]",
+    body: "bg-[#008542]",
+    footer: "bg-[#006B35]",
+  },
+  brown: {
+    header: "bg-[#5E3F21]",
+    body: "bg-[#7C522C]",
+    footer: "bg-[#5E3F21]",
+  },
 };
 
-const badgeBg = {
-  blue: "bg-[#0557B8]",
-  green: "bg-[#006B35]",
-  brown: "bg-[#5E3F21]",
-};
+function MetricHeader({
+  label,
+  iconSrc,
+  headerClass,
+}: {
+  label: string;
+  iconSrc?: string;
+  headerClass: string;
+}) {
+  return (
+    <div
+      className={`flex shrink-0 items-center px-[32px] py-[20px] ${headerClass}`}
+    >
+      <p className="min-w-0 flex-1 pr-[5px] text-[28px] font-bold leading-snug text-white whitespace-nowrap">
+        {label}
+      </p>
+      {iconSrc && (
+        <Image
+          src={iconSrc}
+          alt=""
+          width={50}
+          height={50}
+          className="h-[50px] w-[50px] shrink-0 object-contain"
+        />
+      )}
+    </div>
+  );
+}
+
+function ValueDisplay({
+  amount,
+  unit = "บาท",
+}: {
+  amount: string;
+  unit?: string;
+}) {
+  return (
+    <div className="flex items-end justify-center gap-[10px]">
+      <span className="text-[58px] font-bold leading-none tracking-tight text-white">
+        {amount}
+      </span>
+      <span className="pb-[8px] text-[26px] font-medium leading-none text-white">
+        {unit}
+      </span>
+    </div>
+  );
+}
+
+function PercentageBadge({
+  percent,
+  suffix,
+  fallback,
+}: {
+  percent?: string;
+  suffix?: string;
+  fallback?: string;
+}) {
+  if (percent && suffix) {
+    return (
+      <p className="text-center text-[24px] font-medium leading-snug text-white">
+        คิดเป็น <span className="font-bold">{percent}</span> {suffix}
+      </p>
+    );
+  }
+
+  return (
+    <p className="text-center text-[24px] font-medium leading-snug text-white">
+      {fallback}
+    </p>
+  );
+}
 
 export function SolidMetricCard({
   label,
-  value,
+  amount,
+  unit = "บาท",
   badge,
+  badgePercent,
+  badgeSuffix,
   accent,
-  icon,
+  iconSrc,
+  layout,
+  className = "",
 }: SolidMetricCardProps) {
-  return (
-    <div
-      className={`relative flex flex-1 flex-col justify-between overflow-hidden rounded-[20px] ${accentBg[accent]} p-[28px] text-white shadow-md`}
-    >
-      {icon && (
-        <span className="absolute right-[24px] top-[24px] text-[36px] opacity-80">
-          {icon}
-        </span>
-      )}
-      <p className="text-[20px] font-medium leading-snug opacity-90">{label}</p>
-      <p className="mt-[16px] text-[44px] font-bold leading-none tracking-tight">
-        {value}
-      </p>
-      {badge && (
+  const palette = colors[accent];
+
+  if (layout === "tall") {
+    return (
+      <div
+        className={`relative flex flex-[1.2] flex-col overflow-hidden rounded-[12px] shadow-md ${className}`}
+      >
+        <MetricHeader
+          label={label}
+          iconSrc={iconSrc}
+          headerClass={palette.header}
+        />
         <div
-          className={`mt-[20px] inline-block self-start rounded-full px-[20px] py-[8px] text-[16px] font-medium ${badgeBg[accent]}`}
+          className={`flex flex-1 items-center justify-center px-[32px] ${palette.body}`}
         >
-          {badge}
+          <ValueDisplay amount={amount} unit={unit} />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`flex flex-1 flex-col gap-[12px] ${className}`}>
+      <div className="relative flex flex-1 flex-col overflow-hidden rounded-[12px] shadow-md">
+        <MetricHeader
+          label={label}
+          iconSrc={iconSrc}
+          headerClass={palette.header}
+        />
+        <div
+          className={`flex flex-1 items-center justify-center px-[24px] ${palette.body}`}
+        >
+          <ValueDisplay amount={amount} unit={unit} />
+        </div>
+      </div>
+      {(badge || badgePercent) && (
+        <div
+          className={`flex shrink-0 items-center justify-center rounded-[12px] px-[24px] py-[18px] shadow-md ${palette.footer}`}
+        >
+          <PercentageBadge
+            percent={badgePercent}
+            suffix={badgeSuffix}
+            fallback={badge}
+          />
         </div>
       )}
     </div>

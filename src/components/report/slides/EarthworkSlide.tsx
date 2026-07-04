@@ -56,60 +56,57 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
         subtitle={buildReportSubtitle(data)}
       />
 
-      <div className="flex flex-1 gap-[32px] overflow-hidden">
-        {/* Left column */}
-        <div className="flex flex-[3] flex-col gap-[24px] overflow-hidden">
-          {/* Overview cards */}
+      <div className="flex flex-1 gap-[28px] overflow-hidden">
+        <div className="flex flex-[3] flex-col gap-[20px] overflow-hidden">
           <div>
-            <p className="mb-[12px] flex items-center gap-[8px] text-[18px] font-bold text-[#008542]">
+            <p className="mb-[14px] flex items-center gap-[8px] text-[20px] font-bold text-[#008542]">
               <span>📊</span> ภาพรวม Earthwork
             </p>
             <div className="flex gap-[16px]">
-              <div className="flex-1 rounded-[12px] border border-[#E5E7EB] bg-white p-[20px] shadow-sm">
-                <p className="text-[14px] text-[#6B7280]">รวม Earthwork ทั้งหมด</p>
-                <p className="mt-[8px] text-[28px] font-bold text-[#2B2B2B]">
+              <div className="flex-1 rounded-[12px] border border-[#E5E7EB] bg-white p-[24px] shadow-sm">
+                <p className="text-[16px] text-[#6B7280]">รวม Earthwork ทั้งหมด</p>
+                <p className="mt-[10px] text-[32px] font-bold text-[#2B2B2B]">
                   {formatBaht(totalRows)} บาท
                 </p>
               </div>
-              <div className="flex-1 rounded-[12px] border border-[#E5E7EB] bg-white p-[20px] shadow-sm">
-                <p className="text-[14px] text-[#6B7280]">คิดเป็น % ของโครงการ</p>
-                <p className="mt-[8px] text-[28px] font-bold text-[#0869D8]">
+              <div className="flex-1 rounded-[12px] border border-[#E5E7EB] bg-white p-[24px] shadow-sm">
+                <p className="text-[16px] text-[#6B7280]">คิดเป็น % ของโครงการ</p>
+                <p className="mt-[10px] text-[32px] font-bold text-[#0869D8]">
                   {formatPercent(calculations.earthworkPercentOfTotal)}
                 </p>
               </div>
-              <div className="flex-1 rounded-[12px] border border-[#E5E7EB] bg-white p-[20px] shadow-sm">
-                <p className="text-[14px] text-[#6B7280]">งานหลัก</p>
-                <p className="mt-[4px] text-[16px] font-bold text-[#7C522C]">
+              <div className="flex-1 rounded-[12px] border border-[#E5E7EB] bg-white p-[24px] shadow-sm">
+                <p className="text-[16px] text-[#6B7280]">งานหลัก</p>
+                <p className="mt-[6px] text-[18px] font-bold text-[#7C522C]">
                   {data.mainEarthworkName}
                 </p>
-                <p className="text-[22px] font-bold text-[#2B2B2B]">
+                <p className="text-[26px] font-bold text-[#2B2B2B]">
                   {formatBaht(data.mainEarthworkValue)} บาท
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Table */}
           <div className="flex flex-1 flex-col overflow-hidden">
-            <p className="mb-[12px] flex items-center gap-[8px] text-[18px] font-bold text-[#0869D8]">
+            <p className="mb-[14px] flex items-center gap-[8px] text-[20px] font-bold text-[#0869D8]">
               <span>📋</span> ตารางข้อมูล
             </p>
             <div className="flex-1 overflow-hidden rounded-[12px] border border-[#E5E7EB] bg-white">
-              <table className="w-full text-left text-[14px]">
+              <table className="w-full text-left text-[16px]">
                 <thead>
                   <tr className="bg-[#0869D8] text-white">
-                    <th className="px-[12px] py-[10px] font-semibold">ลำดับ</th>
-                    <th className="px-[12px] py-[10px] font-semibold">BOQ</th>
-                    <th className="px-[12px] py-[10px] font-semibold">
+                    <th className="px-[14px] py-[12px] font-semibold">ลำดับ</th>
+                    <th className="px-[14px] py-[12px] font-semibold">BOQ</th>
+                    <th className="px-[14px] py-[12px] font-semibold">
                       รายการงาน
                     </th>
-                    <th className="px-[12px] py-[10px] text-right font-semibold">
+                    <th className="px-[14px] py-[12px] text-right font-semibold">
                       มูลค่า (บาท)
                     </th>
-                    <th className="px-[12px] py-[10px] text-right font-semibold">
+                    <th className="px-[14px] py-[12px] text-right font-semibold">
                       % โครงการ
                     </th>
-                    <th className="px-[12px] py-[10px] text-right font-semibold">
+                    <th className="px-[14px] py-[12px] text-right font-semibold">
                       % Earthwork
                     </th>
                   </tr>
@@ -128,28 +125,28 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
                         key={`${row.boQ}-${i}`}
                         className={
                           isMain
-                            ? "bg-[#F5EDE4] font-semibold"
+                            ? "border-l-4 border-[#7C522C] bg-[#F5EDE4] font-semibold"
                             : i % 2 === 0
                               ? "bg-white"
                               : "bg-[#F9FAFB]"
                         }
                       >
-                        <td className="px-[12px] py-[8px] text-[#6B7280]">
+                        <td className="px-[14px] py-[10px] text-[#6B7280]">
                           {i + 1}
                         </td>
-                        <td className="px-[12px] py-[8px] text-[#0869D8]">
+                        <td className="px-[14px] py-[10px] text-[#0869D8]">
                           {row.boQ}
                         </td>
-                        <td className="px-[12px] py-[8px] text-[#2B2B2B]">
+                        <td className="px-[14px] py-[10px] text-[#2B2B2B]">
                           {row.itemName}
                         </td>
-                        <td className="px-[12px] py-[8px] text-right tabular-nums">
+                        <td className="px-[14px] py-[10px] text-right tabular-nums">
                           {formatBaht(row.valueBaht)}
                         </td>
-                        <td className="px-[12px] py-[8px] text-right tabular-nums text-[#6B7280]">
+                        <td className="px-[14px] py-[10px] text-right tabular-nums text-[#6B7280]">
                           {formatPercent(pctProject)}
                         </td>
-                        <td className="px-[12px] py-[8px] text-right tabular-nums text-[#6B7280]">
+                        <td className="px-[14px] py-[10px] text-right tabular-nums text-[#6B7280]">
                           {formatPercent(pctEarth)}
                         </td>
                       </tr>
@@ -161,16 +158,15 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
           </div>
         </div>
 
-        {/* Right column */}
         <div className="flex flex-[2] flex-col gap-[20px]">
-          <div className="rounded-[16px] border border-[#E5E7EB] bg-white p-[24px]">
-            <p className="mb-[16px] text-[16px] font-bold text-[#0869D8]">
+          <div className="rounded-[16px] border border-[#E5E7EB] bg-white p-[28px]">
+            <p className="mb-[18px] text-[18px] font-bold text-[#0869D8]">
               สัดส่วน % Earthwork แยกตามประเภทงาน
             </p>
             <div className="flex items-center gap-[24px]">
               <div className="relative shrink-0">
                 <div
-                  className="h-[160px] w-[160px] rounded-full"
+                  className="h-[180px] w-[180px] rounded-full"
                   style={{
                     background: buildDonutGradient(
                       data.earthworkRows,
@@ -179,22 +175,22 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
                   }}
                 />
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="flex h-[100px] w-[100px] items-center justify-center rounded-full bg-white shadow-inner">
-                    <span className="text-[14px] font-bold text-[#0869D8]">
+                  <div className="flex h-[110px] w-[110px] items-center justify-center rounded-full bg-white shadow-inner">
+                    <span className="text-[15px] font-bold text-[#0869D8]">
                       Earthwork
                     </span>
                   </div>
                 </div>
               </div>
-              <div className="flex-1 space-y-[8px]">
+              <div className="flex-1 space-y-[10px]">
                 {sortedRows.slice(0, 5).map((item, i) => (
                   <div
                     key={item.boQ}
-                    className="flex items-center justify-between text-[13px]"
+                    className="flex items-center justify-between text-[15px]"
                   >
-                    <div className="flex items-center gap-[8px] truncate">
+                    <div className="flex min-w-0 items-center gap-[8px]">
                       <span
-                        className="h-[10px] w-[10px] shrink-0 rounded-sm"
+                        className="h-[12px] w-[12px] shrink-0 rounded-sm"
                         style={{
                           backgroundColor:
                             CHART_COLORS[i % CHART_COLORS.length],
@@ -204,7 +200,7 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
                         {item.itemName}
                       </span>
                     </div>
-                    <span className="shrink-0 font-medium tabular-nums text-[#6B7280]">
+                    <span className="shrink-0 pl-[8px] font-medium tabular-nums text-[#6B7280]">
                       {totalRows > 0
                         ? formatPercent((item.valueBaht / totalRows) * 100)
                         : "—"}
@@ -215,23 +211,25 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
             </div>
           </div>
 
-          <div className="flex flex-1 flex-col gap-[12px]">
-            <p className="flex items-center gap-[8px] text-[16px] font-bold text-[#EF4B4D]">
+          <div className="flex flex-1 flex-col gap-[14px]">
+            <p className="flex items-center gap-[8px] text-[18px] font-bold text-[#EF4B4D]">
               <span>⚠️</span> ข้อสังเกตสำคัญ
             </p>
-            <div className="flex-1 rounded-[12px] border border-[#E5E7EB] bg-white p-[20px]">
-              <p className="text-[15px] font-bold text-[#2B2B2B]">
+            <div className="relative flex-1 rounded-[12px] border border-[#E5E7EB] bg-white p-[24px]">
+              <span className="absolute right-[16px] top-[16px] h-[10px] w-[10px] rounded-full bg-[#F59E0B]" />
+              <p className="pr-[24px] text-[17px] font-bold text-[#2B2B2B]">
                 {data.observationTitle1 || "—"}
               </p>
-              <p className="mt-[8px] text-[14px] leading-relaxed text-[#6B7280]">
+              <p className="mt-[10px] text-[16px] leading-relaxed text-[#6B7280]">
                 {data.observationBody1 || "—"}
               </p>
             </div>
-            <div className="flex-1 rounded-[12px] border border-[#E5E7EB] bg-white p-[20px]">
-              <p className="text-[15px] font-bold text-[#2B2B2B]">
+            <div className="relative flex-1 rounded-[12px] border border-[#E5E7EB] bg-white p-[24px]">
+              <span className="absolute right-[16px] top-[16px] h-[10px] w-[10px] rounded-full bg-[#F59E0B]" />
+              <p className="pr-[24px] text-[17px] font-bold text-[#2B2B2B]">
                 {data.observationTitle2 || "—"}
               </p>
-              <p className="mt-[8px] text-[14px] leading-relaxed text-[#6B7280]">
+              <p className="mt-[10px] text-[16px] leading-relaxed text-[#6B7280]">
                 {data.observationBody2 || "—"}
               </p>
             </div>

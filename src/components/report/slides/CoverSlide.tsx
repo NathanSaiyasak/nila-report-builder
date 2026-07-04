@@ -1,3 +1,7 @@
+"use client";
+
+import Image from "next/image";
+import { useState } from "react";
 import type { ReportData } from "@/lib/report-data";
 import { formatDateThai, formatKmRange } from "@/lib/formatters";
 import { NilaLogo } from "../NilaLogo";
@@ -8,60 +12,115 @@ interface CoverSlideProps {
   data: ReportData;
 }
 
+function CoverSlideLogo() {
+  const [error, setError] = useState(false);
+
+  if (error) {
+    return <NilaLogo height={64} variant="light" />;
+  }
+
+  return (
+    <Image
+      src="/brand/nila-logo-horizon.png"
+      alt="NILA Solutions"
+      width={340}
+      height={64}
+      className="h-[62px] w-auto max-w-[340px] object-contain object-left"
+      onError={() => setError(true)}
+      priority
+    />
+  );
+}
+
+function CoverTitle({ title }: { title: string }) {
+  const text = title.trim() || "Cut & Fill Pre-Analysis Report";
+  const preAnalysisIdx = text.search(/\s+Pre-Analysis/i);
+
+  if (preAnalysisIdx > 0) {
+    const line1 = text.slice(0, preAnalysisIdx).trim();
+    const line2 = text.slice(preAnalysisIdx).trim();
+    return (
+      <h1 className="mt-[20px] text-[76px] font-bold leading-[1.08] tracking-tight text-white">
+        <span className="block">{line1}</span>
+        <span className="block">{line2}</span>
+      </h1>
+    );
+  }
+
+  return (
+    <h1 className="mt-[20px] text-[76px] font-bold leading-[1.08] tracking-tight text-white">
+      {text}
+    </h1>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <p className="text-[28px] leading-snug text-white/90">
+      <span className="font-bold text-white">{label}</span>
+      {value}
+    </p>
+  );
+}
+
 export function CoverSlide({ data }: CoverSlideProps) {
   const hasCoverImage = Boolean(data.coverImageUrl);
 
   return (
     <Slide noPadding className="bg-[#F3F4F6]">
       <div className="flex h-full w-full">
-        <div className="flex w-[42%] flex-col bg-[#0869D8] px-[56px] py-[48px]">
-          <NilaLogo height={64} variant="light" />
+        <div
+          className="flex w-[46%] flex-col px-[56px] py-[56px]"
+          style={{
+            background:
+              "linear-gradient(90deg, #0164E0 50%, rgba(17, 114, 234, 0.80) 100%)",
+          }}
+        >
+          <CoverSlideLogo />
 
           <div className="mt-[48px] flex-1">
-            <p className="text-[22px] font-medium text-white/80">
+            <p className="text-[40px] font-bold leading-snug text-white/90">
               รายงานวิเคราะห์การขุดและถมดินเบื้องต้น
             </p>
-            <h1 className="mt-[12px] text-[52px] font-bold leading-[1.15] text-white">
-              {data.reportTitle || "Cut & Fill Pre-Analysis Report"}
-            </h1>
+            <CoverTitle title={data.reportTitle} />
 
-            <div className="my-[32px] h-[2px] w-full bg-white/30" />
+            <div className="my-[32px] h-[2px] w-full bg-white/35" />
 
-            <div className="rounded-[12px] border-2 border-white/60 px-[24px] py-[16px]">
-              <p className="text-[20px] font-semibold leading-snug text-white">
+            <div className="w-fit rounded-[2px] border border-[#FAFAFA] bg-white/20 px-[20px] py-[12px]">
+              <p className="text-[32px] font-semibold leading-snug text-white">
                 {data.highwayNumber} • {data.routeName}
               </p>
             </div>
 
-            <div className="mt-[28px] space-y-[14px] text-[18px] leading-relaxed text-white/90">
-              <p>
-                <span className="text-white/60">ช่วงกิโลเมตร : </span>
-                {formatKmRange(data.startKm, data.endKm)}
-              </p>
-              <p>
-                <span className="text-white/60">ระยะทางรวม : </span>
-                {data.totalDistanceKm} กิโลเมตร
-              </p>
-              <p>
-                <span className="text-white/60">เจ้าของงาน : </span>
-                {data.ownerName || "—"}
-              </p>
-              <p>
-                <span className="text-white/60">ผู้รับเหมา : </span>
-                {data.contractorName || "—"}
-              </p>
-              <p>
-                <span className="text-white/60">ลักษณะงาน : </span>
-                {data.workType || "—"}
-              </p>
+            <div className="mt-[48px] space-y-[12px]">
+              <InfoRow
+                label="ช่วงกิโลเมตร : "
+                value={formatKmRange(data.startKm, data.endKm)}
+              />
+              <InfoRow
+                label="ระยะทางรวม : "
+                value={`${data.totalDistanceKm} กิโลเมตร`}
+              />
+              <InfoRow
+                label="เจ้าของงาน : "
+                value={data.ownerName || "—"}
+              />
+              <InfoRow
+                label="ผู้รับเหมา : "
+                value={data.contractorName || "—"}
+              />
+              <InfoRow
+                label="ลักษณะงาน : "
+                value={data.workType || "—"}
+              />
             </div>
           </div>
 
           <div className="flex gap-[16px]">
-            <span className="rounded-full border border-white/50 px-[20px] py-[8px] text-[16px] text-white">
+            <span className="rounded-[2px] border border-[#FAFAFA] bg-white/20 px-[24px] py-[10px] text-[24px] font-bold text-white">
               {formatDateThai(data.reportDate)}
             </span>
-            <span className="rounded-full border border-white/50 px-[20px] py-[8px] text-[16px] text-white">
+            <span className="rounded-[2px] border border-[#FAFAFA] bg-white/20 px-[24px] py-[10px] text-[24px] font-bold text-white">
               Produce by NILA Solutions
             </span>
           </div>
@@ -78,15 +137,15 @@ export function CoverSlide({ data }: CoverSlideProps) {
           ) : (
             <>
               <div
-                className="absolute inset-0 opacity-40"
+                className="absolute inset-0 opacity-35"
                 style={{
                   backgroundImage:
                     "linear-gradient(#9CA3AF 1px, transparent 1px), linear-gradient(90deg, #9CA3AF 1px, transparent 1px)",
                   backgroundSize: "48px 48px",
                 }}
               />
-              <div className="relative z-10 flex h-full w-full flex-col items-center justify-center">
-                <div className="flex h-[70%] w-[85%] flex-col items-center justify-center rounded-[16px] border-2 border-dashed border-[#6B7280] bg-[#E5E7EB]/80">
+              <div className="relative z-10 flex h-full w-full items-center justify-center">
+                <div className="flex h-[75%] w-[90%] flex-col items-center justify-center rounded-[16px] border-2 border-dashed border-[#6B7280] bg-[#E5E7EB]/70">
                   <svg
                     className="mb-[16px] h-[64px] w-[64px] text-[#0869D8]"
                     fill="none"

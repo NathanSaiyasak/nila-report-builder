@@ -84,6 +84,38 @@ Images in localStorage are temporary and limited in size (~5 MB total). Not suit
 ### Limitation
 Reports saved in browser localStorage only — same computer/browser. Supabase can replace this in Phase 2.
 
+## Phase 1.10: PDF & Figma Design-Match Pass ✅
+
+### PDF export fixes
+- [x] Print scaling decoupled from browser preview (CSS variable for screen only)
+- [x] Removed conflicting print CSS that centered slides and broke page fill
+- [x] Each slide = exactly one landscape page, top-left scale to fit viewport
+- [x] Toolbar hidden via `.no-print`; preview page padding removed in print
+
+### Slide design improvements (vs Figma references)
+- [x] Cover — wider blue panel (46%), larger title (64px), darker highway box, rectangular footer pills
+- [x] Value — taller metric cards with full-width footer badges, larger numbers (52px)
+- [x] Earthwork — larger table (16px), highlighted main row with left border, bigger donut chart
+- [x] Risk — larger headers/body text, more padding, clearer problem/solution/result sections
+- [x] Deliverables — gray section containers, larger preview boxes, better two-column balance
+- [x] Comparison — larger table (16px), stronger NILA column highlight, bigger pricing cards
+
+### Remaining visual differences from Figma
+- Map callout boxes on cover (coordinate labels) not implemented — requires custom overlay data
+- Figma uses custom icons; app uses emoji placeholders
+- Deliverables left column in Figma uses a 2+1 card layout; app uses stacked full-width rows
+- Gold medal badge on NILA pricing card is simplified (checkmark circle)
+- Exact font weights may differ slightly from Figma export
+
+### How to test PDF accuracy
+
+1. Open **http://localhost:3000/dashboard**
+2. Open a saved report → **Preview**
+3. Click **Print / Save as PDF**
+4. In print dialog: **Landscape**, **No margins** (or Minimum)
+5. Confirm: **6 pages**, no toolbar, no blank pages, content not cut off
+6. Compare each page side-by-side with `docs/design-reference/slide-0X-*.png`
+
 ---
 
 ## Phase 2: Future (Not Started)

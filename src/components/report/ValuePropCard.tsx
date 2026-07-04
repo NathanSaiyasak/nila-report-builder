@@ -1,10 +1,14 @@
+import Image from "next/image";
+
 interface ValuePropCardProps {
   label: string;
-  value: string;
+  amount: string;
+  unit?: string;
   subtext?: string;
+  subtextBesideValue?: boolean;
   badge?: string;
   valueColor?: "brown" | "blue" | "green";
-  icon?: string;
+  iconSrc?: string;
 }
 
 const valueColors = {
@@ -15,29 +19,57 @@ const valueColors = {
 
 export function ValuePropCard({
   label,
-  value,
+  amount,
+  unit,
   subtext,
+  subtextBesideValue = false,
   badge,
   valueColor = "blue",
-  icon,
+  iconSrc,
 }: ValuePropCardProps) {
   return (
-    <div className="flex flex-1 flex-col rounded-[16px] border border-[#E5E7EB] bg-white p-[24px] shadow-sm">
-      {icon && <span className="mb-[12px] text-[32px]">{icon}</span>}
-      <p className="text-[18px] font-medium leading-snug text-[#2B2B2B]">
+    <div className="flex flex-1 flex-col rounded-[16px] border border-black/30 bg-white p-[24px] shadow-sm">
+      {iconSrc && (
+        <div className="mb-[28px]">
+          <Image
+            src={iconSrc}
+            alt=""
+            width={72}
+            height={72}
+            className="h-[72px] w-auto object-contain object-left"
+          />
+        </div>
+      )}
+      <p className="text-[24px] font-bold leading-snug text-[#2B2B2B]">
         {label}
       </p>
-      <p
-        className={`mt-[12px] text-[36px] font-bold leading-none ${valueColors[valueColor]}`}
-      >
-        {value}
-      </p>
-      {subtext && (
-        <p className="mt-[8px] text-[16px] text-[#6B7280]">{subtext}</p>
+      <div className="mt-[16px] flex flex-wrap items-end gap-x-[12px] gap-y-[8px]">
+        <span
+          className={`text-[56px] font-extrabold leading-none ${valueColors[valueColor]}`}
+        >
+          {amount}
+        </span>
+        {unit && (
+          <span
+            className={`pb-[8px] text-[28px] font-medium leading-none ${valueColors[valueColor]}`}
+          >
+            {unit}
+          </span>
+        )}
+        {subtext && subtextBesideValue && (
+          <span className="max-w-[320px] pb-[8px] text-[20px] leading-snug text-[#6B7280]">
+            {subtext}
+          </span>
+        )}
+      </div>
+      {subtext && !subtextBesideValue && (
+        <p className="mt-[12px] text-[20px] leading-snug text-[#6B7280]">
+          {subtext}
+        </p>
       )}
       {badge && (
-        <div className="mt-auto pt-[16px]">
-          <span className="inline-block rounded-full bg-[#F3F4F6] px-[16px] py-[8px] text-[14px] text-[#6B7280]">
+        <div className="mt-[12px]">
+          <span className="inline-block rounded-full bg-[#D9D9D9] px-[20px] py-[12px] text-[17px] leading-snug text-[#656565]">
             {badge}
           </span>
         </div>

@@ -9,6 +9,8 @@
   --nila-brown: #7c522c;
   --nila-red: #ef4b4d;
   --nila-gray: #f3f4f6;
+  --slide-width: 1920;
+  --slide-height: 1080;
 }
 
 @theme inline {
@@ -25,7 +27,15 @@ body {
     sans-serif;
 }
 
-/* Print styles — full landscape page per slide */
+/* Screen preview — scale 1920×1080 canvas via CSS variable from SlideFrame */
+@media screen {
+  .report-slide-canvas {
+    transform: scale(var(--preview-scale, 1));
+    transform-origin: top left;
+  }
+}
+
+/* Print styles — one full landscape page per slide, independent of preview scale */
 @media print {
   @page {
     size: landscape;
@@ -70,6 +80,7 @@ body {
     page-break-inside: avoid;
     break-after: page;
     break-inside: avoid;
+    overflow: hidden;
   }
 
   .report-slide-wrapper:last-child {
@@ -78,6 +89,7 @@ body {
   }
 
   .report-slide-scaler {
+    position: relative !important;
     width: 100vw !important;
     height: 100vh !important;
     border-radius: 0 !important;
@@ -91,19 +103,12 @@ body {
     left: 0 !important;
     width: 1920px !important;
     height: 1080px !important;
-    transform: scale(min(calc(100vw / 1920), calc(100vh / 1080))) !important;
+    transform: scale(
+      min(
+        calc(100vw / var(--slide-width)),
+        calc(100vh / var(--slide-height))
+      )
+    ) !important;
     transform-origin: top left !important;
-  }
-
-  .report-slide-scaler {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-  }
-
-  .report-slide-scaler .report-slide-canvas {
-    position: relative !important;
-    top: auto !important;
-    left: auto !important;
   }
 }

@@ -305,3 +305,181 @@ Figma PNG exports stored at:
 4. Delete asks for confirmation
 5. Invalid URL `/reports/new?id=bad` shows friendly not-found page
 6. Print / PDF still works with images
+
+---
+
+## Session: PDF & Figma Design-Match Pass (2026-07-05)
+
+### Problem
+
+The report worked in the browser, but exported PDF looked like a scaled-down web page rather than full Figma slides. Print CSS also conflicted with preview scaling (flex centering overrode top-left scale).
+
+### PDF / print fixes
+
+| File | Why |
+|------|-----|
+| `src/app/globals.css` | Screen uses `--preview-scale` CSS variable; print uses independent `transform: scale(min(vw/1920, vh/1080))` from top-left. Removed duplicate flex-center rules that broke PDF layout. |
+| `src/components/report/SlideFrame.tsx` | Preview scale via CSS variable only (no inline transform on canvas). Slide padding 48px. |
+| `src/app/reports/preview/page.tsx` | `print:p-0` on main so print has no extra padding |
+
+### Design-match changes (all 6 slides)
+
+| File | Changes |
+|------|---------|
+| `CoverSlide.tsx` | 46% blue panel, 64px title, darker highway box, rectangular footer pills, larger logo |
+| `SolidMetricCard.tsx` | 220px min height, 52px values, full-width footer badge bar |
+| `ValuePropCard.tsx` | 42px values, taller cards, larger labels |
+| `ValueSlide.tsx` | Tighter spacing, larger value proposition section |
+| `ReportHeader.tsx` | Border under header, consistent sizing |
+| `EarthworkSlide.tsx` | 16px table, main row highlight, 180px donut, yellow observation dots |
+| `RiskCard.tsx` / `RiskSlide.tsx` | Larger text, more padding, clearer sections |
+| `DeliverablesSlide.tsx` | Gray containers, larger previews (120×160), better column balance |
+| `ComparisonSlide.tsx` | 16px table, NILA column tint, 40px pricing numbers |
+
+### How to test PDF accuracy
+
+1. Dashboard → open saved report → Preview
+2. Print / Save as PDF → Landscape, no margins
+3. Confirm 6 pages, no toolbar, no cut-off, images still show
+4. Compare with PNGs in `docs/design-reference/`
+
+### Remaining Figma gaps
+
+- Cover map coordinate callout boxes (not in form data)
+- Custom Figma icons vs emoji placeholders
+- Deliverables included section uses stacked cards (Figma has 2+1 grid)
+- Simplified gold medal on NILA pricing card
+
+### Not changed
+
+- No Supabase, login, database, Excel upload, or report manager logic
+- 1920×1080 canvas preserved
+
+---
+
+## Session: Cover Slide Refinement (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/CoverSlide.tsx` | Blue panel gradient (`#0164E0` → `rgba(17,114,234,0.80)`), larger typography (title 76px, Thai subtitle 32px, info text 35px), route box restyled (2px radius, `#FAFAFA` border, white 20% background), horizontal logo (`/brand/nila-logo-horizon.png`) with SVG fallback, bold project info labels |
+
+### Not changed
+
+- Slides 2–6, report logic, storage, routing, PDF print CSS
+
+---
+
+## Session: Cover Slide Typography Refinement (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/CoverSlide.tsx` | Thai subtitle 38px bold; English title forced to 2 lines (`Cut & Fill` / `Pre-Analysis Report`); route box `w-fit` with `px-[20px] py-[16px]`; project info 28px with bold labels; footer pills 26px bold |
+
+---
+
+## Session: Cover Slide Spacing Refinement (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/CoverSlide.tsx` | Thai subtitle 40px bold; route box text 32px with `py-[12px]`; increased gap below route box to 48px before project info block |
+
+---
+
+## Session: Slide 2 Value Proposition Redesign (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/ValueSlide.tsx` | Full Figma-style layout: white header (~180px), gray content area, larger metric cards with icons, full-width value proposition section |
+| `src/components/report/SolidMetricCard.tsx` | Larger typography, split number/unit, image icons, taller blue card, full-width footer badge strips |
+| `src/components/report/ValuePropCard.tsx` | Larger cards/icons/typography, split amount/unit, image icons from `public/icons` |
+
+### Icons used
+
+- `/icons/dashboard-icon.svg` — total project value
+- `/icons/construction-truck-icon.svg` — earthwork value
+- `/icons/wheelbarrow-icon.svg` — main earthwork value
+- `/icons/report-warning.png` — risk saving card
+- `/icons/weighing-icon.png` — risk:cost ratio card
+- `/brand/nila-logo.svg` — NILA service price card
+
+---
+
+## Session: Slide 2 Header Refinement (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/ValueSlide.tsx` | Blue accent line stretches full title+subtitle height; subtext 32px with top margin removed |
+
+---
+
+## Session: Slide 2 Top Metric Cards Refinement (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/SolidMetricCard.tsx` | Figma layout: dark header band + lighter body, 50px icons, centered values, blue tall card vs green/brown stacked boxes |
+| `src/components/report/slides/ValueSlide.tsx` | Metric row fixed at 348px height; blue `layout="tall"`, green/brown `layout="stacked"` |
+
+---
+
+## Session: Slide 2 Metric Cards Typography Pass (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/SolidMetricCard.tsx` | Main values 58px; border radius 12px; icons vertically centered in header flex row; heading text extends to 5px before icon; percentage text 24px |
+
+---
+
+## Session: Slide 2 Lower Section Refinement (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/ValueSlide.tsx` | Metric row height 300px; tighter white container padding; section title mb 10px |
+| `src/components/report/SolidMetricCard.tsx` | Bold percentage in footer boxes via `badgePercent` + `badgeSuffix` |
+| `src/components/report/ValuePropCard.tsx` | Content-hugging cards, bold headings/values, 12px pill margin, more icon spacing, reduced padding |
+
+---
+
+## Session: Slide 2 ValuePropCard Alignment Pass (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/ValueSlide.tsx` | Lower section vertically centered in remaining space via `flex-1 justify-center` |
+| `src/components/report/ValuePropCard.tsx` | Extra-bold values; ratio subtext beside value; pill `#D9D9D9` / `#656565`; border `black/30` |
+
+---
+
+## Session: Slide 2 Header Logo Refinement (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/ValueSlide.tsx` | Header logo increased to 76px height; vertically centered with `self-center` in header |
+
+---
+
+## Session: Slide 2 Header Logo Alignment Fix (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/ValueSlide.tsx` | Logo uses top alignment with `pt-[6px]` instead of `self-center`; header padding unchanged |
