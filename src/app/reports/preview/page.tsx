@@ -1,19 +1,43 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { CutFillReport } from "@/components/report/CutFillReport";
-import { loadReportData, type ReportData } from "@/lib/report-data";
+import { ReportNotFound } from "@/components/report/ReportNotFound";
+import type { ReportData } from "@/lib/report-data";
+import { getReportById } from "@/lib/report-storage";
 
-export default function PreviewReportPage() {
+function PreviewReportContent() {
+  const searchParams = useSearchParams();
+  const reportId = searchParams.get("id");
+
   const [data, setData] = useState<ReportData | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
-    setData(loadReportData());
-  }, []);
+    if (!reportId) {
+      setNotFound(true);
+      return;
+    }
+
+    const report = getReportById(reportId);
+    if (!report) {
+      setNotFound(true);
+      return;
+    }
+
+    setData(report.data);
+  }, [reportId]);
 
   function handlePrint() {
     window.print();
+  }
+
+  if (notFound || !reportId) {
+    return (
+      <ReportNotFound message="No report ID was provided or this report no longer exists." />
+    );
   }
 
   if (!data) {
@@ -32,7 +56,13 @@ export default function PreviewReportPage() {
             <h1 className="text-lg font-bold text-[#2B2B2B]">Report Preview</h1>
             <div className="flex flex-wrap items-center gap-3">
               <Link
-                href="/reports/new"
+                href="/dashboard"
+                className="rounded-xl border border-[#E5E7EB] bg-white px-5 py-2.5 text-sm font-semibold text-[#2B2B2B] transition-colors hover:bg-[#F3F4F6]"
+              >
+                Back to Dashboard
+              </Link>
+              <Link
+                href={`/reports/new?id=${reportId}`}
                 className="rounded-xl border border-[#E5E7EB] bg-white px-5 py-2.5 text-sm font-semibold text-[#2B2B2B] transition-colors hover:bg-[#F3F4F6]"
               >
                 Back to Edit
@@ -56,5 +86,19 @@ export default function PreviewReportPage() {
         <CutFillReport data={data} />
       </main>
     </div>
+  );
+}
+
+export default function PreviewReportPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#F3F4F6]">
+          <p className="text-sm text-[#6B7280]">Loading report...</p>
+        </div>
+      }
+    >
+      <PreviewReportContent />
+    </Suspense>
   );
 }

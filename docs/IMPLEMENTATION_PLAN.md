@@ -69,6 +69,21 @@ PNG files in `docs/design-reference/` used as visual source of truth.
 ### MVP limitation
 Images in localStorage are temporary and limited in size (~5 MB total). Not suitable for many large images. Database storage planned for Phase 2.
 
+## Phase 1.9: Report Manager (localStorage) ✅
+
+### Dashboard
+- [x] List all saved reports with title, route, contractor, last updated
+- [x] Create New, Edit, Preview, Duplicate, Delete actions
+- [x] Delete confirmation dialog
+
+### Multi-report storage
+- [x] `report-storage.ts` with full CRUD
+- [x] Form and preview use `?id=` query parameter
+- [x] Legacy single-report data auto-migrates
+
+### Limitation
+Reports saved in browser localStorage only — same computer/browser. Supabase can replace this in Phase 2.
+
 ---
 
 ## Phase 2: Future (Not Started)

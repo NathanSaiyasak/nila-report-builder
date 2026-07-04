@@ -263,3 +263,45 @@ Figma PNG exports stored at:
 5. Click Preview → refresh preview page → content persists
 6. Print / Save as PDF — images should appear in PDF
 7. Remove an image → placeholder returns
+
+---
+
+## Session: Report Manager (localStorage) (2026-07-05)
+
+### New storage system
+
+| File | Why |
+|------|-----|
+| `src/lib/report-storage.ts` | Multi-report CRUD: getAllReports, getReportById, createReport, updateReport, duplicateReport, deleteReport |
+| `src/components/dashboard/DashboardReportManager.tsx` | Dashboard list with Edit, Preview, Duplicate, Delete |
+| `src/components/report/ReportNotFound.tsx` | Friendly error when report ID is missing or invalid |
+
+### Modified files
+
+| File | Why |
+|------|-----|
+| `src/lib/report-data.ts` | Removed single-report load/save; data types unchanged |
+| `src/app/dashboard/page.tsx` | Shows saved reports list + Create New button |
+| `src/app/reports/new/page.tsx` | Loads/saves by `?id=` query param |
+| `src/app/reports/preview/page.tsx` | Loads by `?id=`; Back to Edit preserves report ID |
+
+### How multiple reports are saved
+
+- All reports stored in localStorage under key `nila-reports` as a JSON array
+- Each report has: `id`, `reportType`, `createdAt`, `updatedAt`, and full form `data`
+- Old single-report data (`nila-report-data`) auto-migrates to one report on first load
+
+### Limitation
+
+- **Same browser/computer only** — reports do not sync across devices
+- **Storage limit** ~5 MB total — many large images may fail
+- **Future:** Supabase database can replace localStorage
+
+### What to test
+
+1. Dashboard → Create New → fills form → Preview → back to dashboard — report appears in list
+2. Create 2+ reports — each keeps its own data
+3. Edit / Preview / Duplicate / Delete from dashboard cards
+4. Delete asks for confirmation
+5. Invalid URL `/reports/new?id=bad` shows friendly not-found page
+6. Print / PDF still works with images

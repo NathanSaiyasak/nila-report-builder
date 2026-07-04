@@ -54,8 +54,6 @@ export interface ReportData {
   optionalAddOns: DeliverableItem[];
 }
 
-export const STORAGE_KEY = "nila-report-data";
-
 export const DEFAULT_EARTHWORK_ROWS: EarthworkRow[] = [
   { boQ: "01", itemName: "Clearing and Grubbing", valueBaht: 12500000 },
   { boQ: "02", itemName: "Earth Excavation", valueBaht: 45800000 },
@@ -212,25 +210,4 @@ export function mergeReportData(stored: Partial<ReportData>): ReportData {
     optionalAddOns: mergeArray(stored.optionalAddOns, DEFAULT_OPTIONAL_ADDONS),
     coverImageUrl: stored.coverImageUrl ?? "",
   };
-}
-
-export function loadReportData(): ReportData {
-  if (typeof window === "undefined") return DEFAULT_REPORT_DATA;
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (!stored) return DEFAULT_REPORT_DATA;
-    return mergeReportData(JSON.parse(stored));
-  } catch {
-    return DEFAULT_REPORT_DATA;
-  }
-}
-
-export function saveReportData(data: ReportData): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    return true;
-  } catch {
-    return false;
-  }
 }

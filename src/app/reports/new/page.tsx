@@ -1,18 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { ImageUploadField } from "@/components/form/ImageUploadField";
+import { ReportNotFound } from "@/components/report/ReportNotFound";
 import {
   DEFAULT_REPORT_DATA,
-  loadReportData,
-  saveReportData,
   type DeliverableItem,
   type EarthworkRow,
   type ReportData,
   type RiskCardData,
 } from "@/lib/report-data";
+import { getReportById, updateReport } from "@/lib/report-storage";
 
 const NUMERIC_FIELDS: (keyof ReportData)[] = [
   "totalDistanceKm",
@@ -111,15 +111,46 @@ function FormSection({
 }
 
 export default function NewReportPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#F3F4F6]">
+          <p className="text-sm text-[#6B7280]">Loading...</p>
+        </div>
+      }
+    >
+      <NewReportForm />
+    </Suspense>
+  );
+}
+
+function NewReportForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const reportId = searchParams.get("id");
+
   const [data, setData] = useState<ReportData>(DEFAULT_REPORT_DATA);
   const [loaded, setLoaded] = useState(false);
+  const [notFound, setNotFound] = useState(false);
   const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
-    setData(loadReportData());
+    if (!reportId) {
+      setNotFound(true);
+      setLoaded(true);
+      return;
+    }
+
+    const report = getReportById(reportId);
+    if (!report) {
+      setNotFound(true);
+      setLoaded(true);
+      return;
+    }
+
+    setData(report.data);
     setLoaded(true);
-  }, []);
+  }, [reportId]);
 
   function updateField(field: keyof ReportData, value: string) {
     setData((prev) => ({
@@ -169,15 +200,16 @@ export default function NewReportPage() {
   }
 
   function handlePreview() {
+    if (!reportId) return;
     setSaveError("");
-    const saved = saveReportData(data);
+    const saved = updateReport(reportId, data);
     if (!saved) {
       setSaveError(
         "Could not save report data. Images may be too large for browser storage. Try removing some images or using smaller files.",
       );
       return;
     }
-    router.push("/reports/preview");
+    router.push(`/reports/preview?id=${reportId}`);
   }
 
   if (!loaded) {
@@ -185,6 +217,12 @@ export default function NewReportPage() {
       <div className="flex min-h-screen items-center justify-center bg-[#F3F4F6]">
         <p className="text-sm text-[#6B7280]">Loading...</p>
       </div>
+    );
+  }
+
+  if (notFound || !reportId) {
+    return (
+      <ReportNotFound message="No report ID was provided or this report no longer exists." />
     );
   }
 
