@@ -1,34 +1,46 @@
 interface RiskCardProps {
   title: string;
-  problem: string;
+  problem: string | string[];
   solution: string;
-  impact: string;
+  result: string;
 }
 
-export function RiskCard({ title, problem, solution, impact }: RiskCardProps) {
+export function RiskCard({ title, problem, solution, result }: RiskCardProps) {
+  const problems = Array.isArray(problem) ? problem : [problem];
+
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-[#E5E7EB] bg-white shadow-sm">
-      <div className="border-b border-[#EF4B4D]/20 bg-[#EF4B4D]/5 px-4 py-2.5">
-        <h3 className="text-sm font-bold text-[#EF4B4D]">{title}</h3>
+    <div className="flex flex-1 flex-col overflow-hidden rounded-[16px] border border-[#E5E7EB] bg-white shadow-sm">
+      <div className="bg-[#EF4B4D] px-[24px] py-[16px]">
+        <h3 className="text-[18px] font-bold leading-snug text-white">
+          {title}
+        </h3>
       </div>
-      <div className="flex flex-1 flex-col gap-3 p-4 text-xs leading-relaxed">
+      <div className="flex flex-1 flex-col gap-[20px] p-[24px]">
         <div>
-          <p className="mb-1 font-semibold uppercase tracking-wide text-[#6B7280]">
-            ปัญหา / Problem
+          <p className="mb-[8px] text-[16px] font-bold text-[#EF4B4D]">
+            ปัญหา
           </p>
-          <p className="text-[#2B2B2B]">{problem}</p>
+          <ul className="space-y-[6px] text-[15px] leading-relaxed text-[#2B2B2B]">
+            {problems.map((item, i) => (
+              <li key={i} className="flex gap-[8px]">
+                <span className="text-[#EF4B4D]">•</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
         </div>
         <div>
-          <p className="mb-1 font-semibold uppercase tracking-wide text-[#0869D8]">
-            แนวทาง / Solution
+          <p className="mb-[8px] text-[16px] font-bold text-[#008542]">
+            แนวทางแก้ไข
           </p>
-          <p className="text-[#2B2B2B]">{solution}</p>
+          <p className="text-[15px] leading-relaxed text-[#2B2B2B]">
+            {solution}
+          </p>
         </div>
-        <div className="mt-auto rounded-lg bg-[#008542]/5 p-3">
-          <p className="mb-1 font-semibold uppercase tracking-wide text-[#008542]">
-            ผลลัพธ์ / Impact
+        <div className="mt-auto border-t border-[#E5E7EB] pt-[20px]">
+          <p className="text-[32px] font-bold leading-tight text-[#0869D8]">
+            {result}
           </p>
-          <p className="font-medium text-[#2B2B2B]">{impact}</p>
         </div>
       </div>
     </div>

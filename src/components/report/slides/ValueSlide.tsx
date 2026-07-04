@@ -1,9 +1,11 @@
 import type { ReportData } from "@/lib/report-data";
 import type { ReportCalculations } from "@/lib/report-calculations";
+import { buildReportSubtitle } from "@/lib/report-design";
 import { formatBaht, formatPercent, formatRatio } from "@/lib/formatters";
-import { MetricCard } from "../MetricCard";
 import { ReportHeader } from "../ReportHeader";
 import { Slide } from "../Slide";
+import { SolidMetricCard } from "../SolidMetricCard";
+import { ValuePropCard } from "../ValuePropCard";
 
 interface ValueSlideProps {
   data: ReportData;
@@ -11,73 +13,71 @@ interface ValueSlideProps {
 }
 
 export function ValueSlide({ data, calculations }: ValueSlideProps) {
+  const cheaperPercent = Math.abs(
+    calculations.competitor1DifferencePercent,
+  ).toFixed(0);
+
   return (
-    <Slide>
+    <Slide className="bg-[#F3F4F6]">
       <ReportHeader
-        title="มูลค่าโครงการ & Value Proposition"
-        subtitle={`${data.highwayNumber} — ${data.routeName}`}
+        title="ข้อมูลมูลค่าของโครงการและความคุ้มค่า"
+        subtitle={buildReportSubtitle(data)}
       />
 
-      <div className="flex flex-1 flex-col gap-4">
-        {/* Top metrics — total project is largest */}
-        <div className="grid grid-cols-12 gap-3">
-          <div className="col-span-5">
-            <MetricCard
-              label="มูลค่าโครงการรวม / Total Project Value"
-              value={`${formatBaht(data.totalProjectValue)} ฿`}
-              accent="blue"
-              size="large"
-            />
-          </div>
-          <div className="col-span-4">
-            <MetricCard
-              label="มูลค่างานดิน / Earthwork Value"
-              value={`${formatBaht(data.earthworkValue)} ฿`}
-              sublabel={`${formatPercent(calculations.earthworkPercentOfTotal)} ของมูลค่าโครงการ`}
-              accent="green"
-            />
-          </div>
-          <div className="col-span-3">
-            <MetricCard
-              label={data.mainEarthworkName}
-              value={`${formatBaht(data.mainEarthworkValue)} ฿`}
-              sublabel={`${formatPercent(calculations.mainEarthworkPercentOfEarthwork)} ของงานดิน`}
-              accent="brown"
-            />
-          </div>
-        </div>
-
-        {/* Bottom value proposition cards */}
-        <div className="grid flex-1 grid-cols-3 gap-3">
-          <MetricCard
-            label="มูลค่าความเสี่ยงที่ลดได้ / Risk Saving"
-            value={`${formatBaht(calculations.riskSavingValue)} ฿`}
-            sublabel="ประมาณ 10% ของงานดินหลัก"
+      <div className="flex flex-1 flex-col gap-[32px]">
+        {/* Top solid metric cards */}
+        <div className="flex gap-[24px]">
+          <SolidMetricCard
+            label="มูลค่าโครงการรวม"
+            value={`${formatBaht(data.totalProjectValue)} บาท`}
+            accent="blue"
+            icon="📊"
+          />
+          <SolidMetricCard
+            label="มูลค่างาน Earthwork"
+            value={`${formatBaht(data.earthworkValue)} บาท`}
+            badge={`คิดเป็น ${formatPercent(calculations.earthworkPercentOfTotal)} ของมูลค่าโครงการรวม`}
             accent="green"
+            icon="🚜"
           />
-          <MetricCard
-            label="ราคาบริการ NILA / Service Price"
-            value={`${formatBaht(data.nilaPricePerKm)} ฿/กม.`}
-            sublabel={`รวม ${formatBaht(calculations.nilaTotalCost)} ฿ (${data.totalDistanceKm} กม.)`}
-            accent="blue"
-          />
-          <MetricCard
-            label="อัตราส่วน Risk : Cost"
-            value={formatRatio(calculations.riskCostRatio)}
-            sublabel="ROI จากการวิเคราะห์ล่วงหน้า"
-            accent="blue"
+          <SolidMetricCard
+            label={`งาน ${data.mainEarthworkName} สูงสุด`}
+            value={`${formatBaht(data.mainEarthworkValue)} บาท`}
+            badge={`คิดเป็น ${formatPercent(calculations.mainEarthworkPercentOfEarthwork)} ของมูลค่างาน Earthwork`}
+            accent="brown"
+            icon="🛠"
           />
         </div>
 
-        {/* Summary bar */}
-        <div className="rounded-xl border border-[#E5E7EB] bg-[#F3F4F6] px-5 py-3">
-          <p className="text-xs leading-relaxed text-[#2B2B2B]">
-            <span className="font-bold text-[#0869D8]">NILA Pre-Analysis</span>{" "}
-            ช่วยวิเคราะห์ปริมาณดินตัด-ถมอย่างละเอียด ลดความเสี่ยงในการประมาณราคา
-            งานดินคิดเป็น{" "}
-            <strong>{formatPercent(calculations.earthworkPercentOfTotal)}</strong>{" "}
-            ของมูลค่าโครงการ — การวิเคราะห์ที่แม่นยำช่วยตัดสินใจลงทุนได้อย่างมั่นใจ
-          </p>
+        {/* Value proposition section */}
+        <div className="flex flex-1 flex-col rounded-[20px] border border-[#E5E7EB] bg-white p-[32px]">
+          <h3 className="mb-[24px] text-[24px] font-bold text-[#0869D8]">
+            ข้อมูลความคุ้มค่าที่จะได้รับ
+          </h3>
+          <div className="flex flex-1 gap-[24px]">
+            <ValuePropCard
+              label="ลดต้นทุนความเสี่ยงที่อาจเกิดขึ้นได้เป็นจำนวน"
+              value={`${formatBaht(calculations.riskSavingValue)} บาท`}
+              badge={`คิดจากค่าคลาดเคลื่อน 5 - 10% ของงาน ${data.mainEarthworkName}`}
+              valueColor="brown"
+              icon="⚠️"
+            />
+            <ValuePropCard
+              label="ค่าบริการ"
+              value={`${formatBaht(data.nilaPricePerKm)} บาท/กิโลเมตร`}
+              subtext={`ราคาต่ำกว่าคู่เทียบ ${cheaperPercent}%`}
+              valueColor="blue"
+              icon="🏷"
+            />
+            <ValuePropCard
+              label="อัตราส่วนคุ้มค่า (Risk : Cost)"
+              value={formatRatio(calculations.riskCostRatio)}
+              subtext="ทุก 1 บาทที่ลงทุน ป้องกันความเสี่ยงได้หลายเท่า"
+              badge={`วิธีคิด: (${formatBaht(calculations.riskSavingValue)}) / (${formatBaht(data.nilaPricePerKm)}×${data.totalDistanceKm})`}
+              valueColor="green"
+              icon="⚖️"
+            />
+          </div>
         </div>
       </div>
     </Slide>

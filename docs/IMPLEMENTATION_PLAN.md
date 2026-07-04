@@ -26,10 +26,28 @@ Core app built — dashboard, form, preview, 6-slide report, browser PDF export.
 ### Logo instructions
 Replace `public/brand/nila-logo.svg` with your official logo file. No code changes needed.
 
-### Print / PDF (unchanged, still working)
-- Each slide prints as one landscape page
-- Toolbar hidden during print
-- Zero margins, reliable page breaks
+## Phase 1.7: Figma-Match Pass ✅
+
+### Font
+- [x] LINE Seed Sans TH via `next/font/local`
+- [x] Font files in `public/fonts/line-seed-sans-th/`
+- [x] Noto Sans Thai fallback
+
+### Canvas system
+- [x] Fixed 1920×1080 internal slide size
+- [x] Scaled preview in browser
+- [x] Full-page landscape print output
+
+### Slide Figma matching
+- [x] Cover — blue panel + map placeholder
+- [x] Value — solid metric cards + value proposition section
+- [x] Earthwork — overview + table + donut + observations
+- [x] Risk — 3 red-header problem/solution/result cards
+- [x] Deliverables — included vs optional two-column layout
+- [x] Comparison — feature table + pricing cards
+
+### Design references
+PNG files in `docs/design-reference/` used as visual source of truth.
 
 ---
 

@@ -1,4 +1,9 @@
 import type { ReportData } from "@/lib/report-data";
+import {
+  buildReportSubtitle,
+  INCLUDED_DELIVERABLES,
+  OPTIONAL_ADDONS,
+} from "@/lib/report-design";
 import { ReportHeader } from "../ReportHeader";
 import { Slide } from "../Slide";
 
@@ -6,129 +11,80 @@ interface DeliverablesSlideProps {
   data: ReportData;
 }
 
-const includedDeliverables = [
-  {
-    title: "รายงาน Pre-Analysis ฉบับสมบูรณ์",
-    titleEn: "Complete Pre-Analysis Report",
-    description: "รายงานวิเคราะห์ปริมาณดินตัด-ถม พร้อมตาราง BoQ และสรุปมูลค่า",
-  },
-  {
-    title: "แผนที่ Cut & Fill Profile",
-    titleEn: "Cut & Fill Profile Map",
-    description: "แผนที่แสดงโปรไฟล์การตัดดินถมตลอดเส้นทาง",
-  },
-  {
-    title: "ตารางปริมาณดินราย BoQ",
-    titleEn: "Earthwork Quantity Table",
-    description: "ตารางปริมาณและมูลค่างานดินแยกตามรายการ BoQ",
-  },
-  {
-    title: "การวิเคราะห์ความเสี่ยง",
-    titleEn: "Risk Analysis Summary",
-    description: "สรุปความเสี่ยงและมูลค่าที่สามารถลดได้",
-  },
-];
-
-const optionalAddOns = [
-  {
-    title: "เปรียบเทียบต้นทุน",
-    titleEn: "Cost Comparison",
-    description: "เปรียบเทียบราคา NILA กับคู่แข่ง พร้อม ROI",
-  },
-  {
-    title: "ไฟล์ CAD/GIS",
-    titleEn: "CAD/GIS Files",
-    description: "ไฟล์ข้อมูลเชิงพื้นที่สำหรับออกแบบและก่อสร้าง",
-  },
-  {
-    title: "3D Visualization",
-    titleEn: "3D Terrain Model",
-    description: "โมเดล 3D แสดง terrain และ earthwork volume",
-  },
-  {
-    title: "Progress Monitoring",
-    titleEn: "Site Progress Tracking",
-    description: "ติดตามความคืบหน้างานดินระหว่างก่อสร้าง",
-  },
-];
-
-function DeliverableCard({
-  item,
-  index,
-  included,
-}: {
-  item: (typeof includedDeliverables)[0];
-  index: number;
-  included: boolean;
-}) {
+function PreviewBox({ large = false }: { large?: boolean }) {
   return (
-    <div className="flex gap-3 rounded-xl border border-[#E5E7EB] bg-white p-3 shadow-sm">
-      <div
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${
-          included ? "bg-[#0869D8]" : "bg-[#6B7280]"
-        }`}
-      >
-        {index + 1}
-      </div>
-      <div className="min-w-0 flex-1">
-        <h4 className="text-xs font-bold text-[#2B2B2B]">{item.title}</h4>
-        <p className="text-[10px] text-[#0869D8]">{item.titleEn}</p>
-        <p className="mt-0.5 text-[10px] leading-relaxed text-[#6B7280]">
-          {item.description}
-        </p>
-      </div>
-      <div className="flex h-14 w-16 shrink-0 items-center justify-center rounded-lg border border-dashed border-[#D1D5DB] bg-[#F3F4F6]">
-        <span className="text-[8px] text-[#9CA3AF]">Preview</span>
-      </div>
+    <div
+      className={`flex shrink-0 items-center justify-center rounded-[8px] border border-dashed border-[#D1D5DB] bg-[#F3F4F6] ${
+        large ? "h-[100px] w-[140px]" : "h-[56px] w-full"
+      }`}
+    >
+      <span className="text-[12px] text-[#9CA3AF]">Preview</span>
     </div>
   );
 }
 
 export function DeliverablesSlide({ data }: DeliverablesSlideProps) {
   return (
-    <Slide>
+    <Slide className="bg-[#F3F4F6]">
       <ReportHeader
-        title="Deliverables / สิ่งที่ส่งมอบ"
-        subtitle={`${data.reportTitle} — ${data.highwayNumber}`}
+        title="ข้อมูลที่จะได้รับ"
+        subtitle={buildReportSubtitle(data)}
       />
 
-      <div className="grid flex-1 grid-cols-2 gap-4">
-        {/* Included */}
-        <div>
-          <div className="mb-3 flex items-center gap-2">
-            <div className="h-4 w-1 rounded-full bg-[#0869D8]" />
-            <h3 className="text-sm font-bold text-[#0869D8]">
-              รวมในแพ็กเกจ / Included
-            </h3>
+      <div className="flex flex-1 gap-[32px]">
+        {/* Included — left column */}
+        <div className="flex flex-[3] flex-col">
+          <div className="mb-[16px] rounded-[12px] bg-[#0869D8] py-[12px] text-center">
+            <p className="text-[20px] font-bold text-white">สิ่งที่จะได้รับ</p>
           </div>
-          <div className="space-y-2">
-            {includedDeliverables.map((item, i) => (
-              <DeliverableCard
-                key={item.titleEn}
-                item={item}
-                index={i}
-                included
-              />
+          <div className="flex flex-1 flex-col gap-[16px]">
+            {INCLUDED_DELIVERABLES.map((item, i) => (
+              <div
+                key={item.title}
+                className="flex flex-1 gap-[16px] rounded-[12px] border border-[#E5E7EB] bg-white p-[20px] shadow-sm"
+              >
+                <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-[#0869D8] text-[16px] font-bold text-white">
+                  {i + 1}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h4 className="text-[18px] font-bold text-[#2B2B2B]">
+                    {item.title}
+                  </h4>
+                  <p className="mt-[4px] text-[14px] leading-relaxed text-[#6B7280]">
+                    {item.description}
+                  </p>
+                </div>
+                <PreviewBox large />
+              </div>
             ))}
           </div>
         </div>
 
-        {/* Optional add-ons */}
-        <div>
-          <div className="mb-3 flex items-center gap-2">
-            <div className="h-4 w-1 rounded-full bg-[#6B7280]" />
-            <h3 className="text-sm font-bold text-[#6B7280]">
-              ตัวเลือกเสริม / Optional Add-ons
-            </h3>
+        {/* Optional add-ons — right column */}
+        <div className="flex flex-[2] flex-col">
+          <div className="mb-[16px] rounded-[12px] bg-[#008542] py-[12px] text-center">
+            <p className="text-[16px] font-bold leading-snug text-white">
+              สิ่งที่สามารถขอเพิ่มเติมได้
+              <br />
+              โดยไม่มีค่าใช้จ่าย
+            </p>
           </div>
-          <div className="space-y-2">
-            {optionalAddOns.map((item, i) => (
-              <DeliverableCard
-                key={item.titleEn}
-                item={item}
-                index={i}
-                included={false}
-              />
+          <div className="grid flex-1 grid-cols-2 gap-[12px]">
+            {OPTIONAL_ADDONS.map((item) => (
+              <div
+                key={item.title}
+                className="flex flex-col rounded-[12px] border border-[#E5E7EB] bg-white p-[16px] shadow-sm"
+              >
+                <p className="text-[15px] font-bold text-[#008542]">
+                  • {item.title}
+                </p>
+                <p className="mt-[4px] flex-1 text-[12px] leading-relaxed text-[#6B7280]">
+                  {item.description}
+                </p>
+                <div className="mt-[8px]">
+                  <PreviewBox />
+                </div>
+              </div>
             ))}
           </div>
         </div>

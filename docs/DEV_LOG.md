@@ -146,3 +146,70 @@
 3. Print / Save as PDF — still 6 clean landscape pages, no toolbar
 4. Edit form data and preview — numbers and highlighting still update correctly
 5. Set main earthwork name to match a table row — that row should highlight on slide 3
+
+---
+
+## Session: Figma-Match Pass (2026-07-05)
+
+### Font — LINE Seed Sans TH
+
+| File | Why |
+|------|-----|
+| `src/lib/fonts.ts` | Loads LINE Seed Sans TH via `next/font/local` from woff files |
+| `src/app/layout.tsx` | Applies font globally; Noto Sans Thai as fallback |
+| `src/app/globals.css` | Updated `--font-sans` to use LINE Seed first |
+
+**Font files location:** `public/fonts/line-seed-sans-th/`
+- `LINESeedSansTH_W_Th.woff` (Thin)
+- `LINESeedSansTH_W_Rg.woff` (Regular)
+- `LINESeedSansTH_W_Bd.woff` (Bold)
+- `LINESeedSansTH_W_XBd.woff` (Extra Bold)
+- `LINESeedSansTH_W_He.woff` (Heavy)
+
+If files are missing, app falls back to Noto Sans Thai automatically.
+
+### 1920×1080 slide canvas
+
+| File | Why |
+|------|-----|
+| `src/components/report/SlideFrame.tsx` | Fixed 1920×1080 canvas, scales down for browser preview |
+| `src/components/report/Slide.tsx` | Wraps SlideFrame |
+| `src/lib/report-design.ts` | Canvas constants, subtitle builder, comparison/deliverable content |
+| `src/app/globals.css` | Print CSS scales canvas to full landscape page |
+
+### Slide redesigns (matched to Figma references)
+
+| File | Figma match changes |
+|------|---------------------|
+| `CoverSlide.tsx` | Blue left panel, Thai+English titles, bordered highway box, footer pills, map area |
+| `ValueSlide.tsx` | 3 solid color metric cards + value proposition section with 3 inner cards |
+| `EarthworkSlide.tsx` | Overview cards, 6-column table, donut chart + key observations |
+| `RiskSlide.tsx` | 3 red-header cards with problem/solution/result (Figma layout) |
+| `DeliverablesSlide.tsx` | Blue/green section headers, included left + optional grid right |
+| `ComparisonSlide.tsx` | 10-row feature table with checkmarks + pricing cards on right |
+
+### New components
+
+| File | Why |
+|------|-----|
+| `SolidMetricCard.tsx` | Filled-color top metric cards (blue/green/brown) |
+| `ValuePropCard.tsx` | White bordered cards in value proposition section |
+
+### Removed
+
+| File | Why |
+|------|-----|
+| `MetricCard.tsx` | Replaced by SolidMetricCard and ValuePropCard |
+
+### Design references
+
+Figma PNG exports stored at:
+`docs/design-reference/slide-01-cover.png` through `slide-06-comparison.png`
+
+### How to test PDF export
+
+1. Dashboard → Create report → Preview
+2. Click **Print / Save as PDF**
+3. Settings: **Landscape**, **Margins: None**
+4. Confirm: 6 full-page slides, no toolbar, no tiny centered card
+5. Thai text should render in LINE Seed Sans TH

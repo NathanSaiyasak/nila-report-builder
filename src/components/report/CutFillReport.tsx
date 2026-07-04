@@ -18,7 +18,7 @@ export function CutFillReport({ data }: CutFillReportProps) {
     <div id="report-slides" className="flex flex-col gap-8 print:gap-0">
       <CoverSlide data={data} />
       <ValueSlide data={data} calculations={calculations} />
-      <EarthworkSlide data={data} />
+      <EarthworkSlide data={data} calculations={calculations} />
       <RiskSlide data={data} calculations={calculations} />
       <DeliverablesSlide data={data} />
       <ComparisonSlide data={data} calculations={calculations} />

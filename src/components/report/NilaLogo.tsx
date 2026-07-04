@@ -20,9 +20,10 @@ export function NilaLogo({
   if (error) {
     return (
       <span
-        className={`text-sm font-bold tracking-wide ${
+        className={`font-bold tracking-wide ${
           variant === "light" ? "text-white" : "text-[#0869D8]"
         } ${className}`}
+        style={{ fontSize: height * 0.45 }}
       >
         NILA Solutions
       </span>
@@ -35,7 +36,7 @@ export function NilaLogo({
       alt="NILA Solutions"
       width={width}
       height={height}
-      className={`object-contain ${className}`}
+      className={`object-contain ${variant === "light" ? "brightness-0 invert" : ""} ${className}`}
       onError={() => setError(true)}
       priority
     />

@@ -27,7 +27,7 @@ export default function PreviewReportPage() {
   return (
     <div className="min-h-screen bg-[#F3F4F6] print:bg-white">
       <div className="no-print sticky top-0 z-10 border-b border-[#E5E7EB] bg-white shadow-sm">
-        <div className="mx-auto max-w-[960px] px-6 py-4">
+        <div className="mx-auto max-w-[1200px] px-6 py-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h1 className="text-lg font-bold text-[#2B2B2B]">Report Preview</h1>
             <div className="flex flex-wrap items-center gap-3">
@@ -52,7 +52,7 @@ export default function PreviewReportPage() {
         </div>
       </div>
 
-      <main className="print-area mx-auto max-w-[960px] px-6 py-8">
+      <main className="print-area mx-auto max-w-[1200px] px-6 py-8">
         <CutFillReport data={data} />
       </main>
     </div>
