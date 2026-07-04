@@ -213,3 +213,53 @@ Figma PNG exports stored at:
 3. Settings: **Landscape**, **Margins: None**
 4. Confirm: 6 full-page slides, no toolbar, no tiny centered card
 5. Thai text should render in LINE Seed Sans TH
+
+---
+
+## Session: Client-Ready Editable Content (2026-07-05)
+
+### New editable fields
+
+| Area | Fields |
+|------|--------|
+| Cover | `coverImageUrl` — map/route image (data URL) |
+| Earthwork slide | `observationTitle1`, `observationBody1`, `observationTitle2`, `observationBody2` |
+| Risk slide | 3× `riskCards[]` with title, problem, solution, impact |
+| Deliverables | 3× included + 6× optional items: title, subtitle, description, previewImageUrl |
+
+### New files
+
+| File | Why |
+|------|-----|
+| `src/lib/image-upload.ts` | PNG/JPG/WebP validation and FileReader helper |
+| `src/components/form/ImageUploadField.tsx` | Reusable upload + preview + remove button |
+| `src/components/report/SlideImage.tsx` | Safe image rendering on slides with object-fit |
+
+### Modified files
+
+| File | Why |
+|------|-----|
+| `src/lib/report-data.ts` | Extended ReportData, defaults, mergeReportData, saveReportData returns boolean |
+| `src/app/reports/new/page.tsx` | New form sections: Cover Image, Observations, Risk Cards, Deliverables |
+| `src/components/report/slides/CoverSlide.tsx` | Shows uploaded map image or placeholder |
+| `src/components/report/slides/EarthworkSlide.tsx` | Uses editable observation fields |
+| `src/components/report/slides/RiskSlide.tsx` | Uses editable riskCards array |
+| `src/components/report/slides/DeliverablesSlide.tsx` | Uses editable deliverables with preview images |
+| `src/components/report/RiskCard.tsx` | Renamed result → impact; problem splits by newline |
+
+### Image upload (MVP limitation)
+
+- Images stored as **data URLs in localStorage**
+- Accepts PNG, JPG, WebP
+- **Limitation:** localStorage is temporary (~5 MB browser limit). Many large images will fail to save or slow preview.
+- Form shows error if save fails; recommends smaller files
+
+### What to test
+
+1. Upload a cover map image → preview cover slide shows it full-bleed
+2. Edit observation titles/bodies → see changes on Earthwork slide
+3. Edit risk card text → see changes on Risk slide
+4. Edit deliverable titles and upload preview images
+5. Click Preview → refresh preview page → content persists
+6. Print / Save as PDF — images should appear in PDF
+7. Remove an image → placeholder returns

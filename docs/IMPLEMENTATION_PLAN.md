@@ -49,6 +49,26 @@ Replace `public/brand/nila-logo.svg` with your official logo file. No code chang
 ### Design references
 PNG files in `docs/design-reference/` used as visual source of truth.
 
+## Phase 1.8: Client-Ready Editable Content ✅
+
+### Cover image
+- [x] Upload map/route image on form
+- [x] Stored as data URL in localStorage
+- [x] Shown on cover slide (object-fit: cover)
+
+### Editable content
+- [x] Earthwork observations (2 cards)
+- [x] Risk cards (3 cards, full edit)
+- [x] Deliverables — included (3) + optional (6) with preview images
+
+### Image handling
+- [x] PNG / JPG / WebP upload
+- [x] Preview + remove on form
+- [x] Graceful fallbacks if no image
+
+### MVP limitation
+Images in localStorage are temporary and limited in size (~5 MB total). Not suitable for many large images. Database storage planned for Phase 2.
+
 ---
 
 ## Phase 2: Future (Not Started)

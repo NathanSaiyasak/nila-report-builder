@@ -19,7 +19,7 @@ export function CutFillReport({ data }: CutFillReportProps) {
       <CoverSlide data={data} />
       <ValueSlide data={data} calculations={calculations} />
       <EarthworkSlide data={data} calculations={calculations} />
-      <RiskSlide data={data} calculations={calculations} />
+      <RiskSlide data={data} />
       <DeliverablesSlide data={data} />
       <ComparisonSlide data={data} calculations={calculations} />
     </div>

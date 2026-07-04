@@ -49,13 +49,6 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
     (a, b) => b.valueBaht - a.valueBaht,
   );
 
-  const top3Percent =
-    totalRows > 0
-      ? sortedRows
-          .slice(0, 3)
-          .reduce((s, r) => s + r.valueBaht, 0) / totalRows
-      : 0;
-
   return (
     <Slide className="bg-[#F3F4F6]">
       <ReportHeader
@@ -228,23 +221,18 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
             </p>
             <div className="flex-1 rounded-[12px] border border-[#E5E7EB] bg-white p-[20px]">
               <p className="text-[15px] font-bold text-[#2B2B2B]">
-                {data.mainEarthworkName} มีสัดส่วนสูงสุดของงาน Earthwork
+                {data.observationTitle1 || "—"}
               </p>
               <p className="mt-[8px] text-[14px] leading-relaxed text-[#6B7280]">
-                รายการนี้คิดเป็น{" "}
-                {formatPercent(calculations.mainEarthworkPercentOfEarthwork)}{" "}
-                ของมูลค่างานดินทั้งหมด หากปริมาณหรือราคาคลาดเคลื่อน
-                จะส่งผลกระทบต่อโครงการอย่างมาก
+                {data.observationBody1 || "—"}
               </p>
             </div>
             <div className="flex-1 rounded-[12px] border border-[#E5E7EB] bg-white p-[20px]">
               <p className="text-[15px] font-bold text-[#2B2B2B]">
-                ความเสี่ยงด้านต้นทุนกระจุกตัวอยู่ใน 3 รายการหลัก
+                {data.observationTitle2 || "—"}
               </p>
               <p className="mt-[8px] text-[14px] leading-relaxed text-[#6B7280]">
-                3 รายการสูงสุดคิดเป็น{" "}
-                {formatPercent(top3Percent * 100)} ของมูลค่างานดินทั้งหมด
-                แสดงให้เห็นว่าต้นทุนกระจุกตัวในงานหลักไม่กี่รายการ
+                {data.observationBody2 || "—"}
               </p>
             </div>
           </div>

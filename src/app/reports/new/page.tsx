@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ImageUploadField } from "@/components/form/ImageUploadField";
 import {
   DEFAULT_REPORT_DATA,
   loadReportData,
   saveReportData,
+  type DeliverableItem,
   type EarthworkRow,
   type ReportData,
+  type RiskCardData,
 } from "@/lib/report-data";
 
 const NUMERIC_FIELDS: (keyof ReportData)[] = [
@@ -22,6 +25,9 @@ const NUMERIC_FIELDS: (keyof ReportData)[] = [
 ];
 
 const inputClassName =
+  "w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#2B2B2B] focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]";
+
+const textareaClassName =
   "w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#2B2B2B] focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]";
 
 function FormField({
@@ -50,17 +56,56 @@ function FormField({
   );
 }
 
+function FormTextarea({
+  label,
+  value,
+  onChange,
+  rows = 3,
+  hint,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  rows?: number;
+  hint?: string;
+}) {
+  return (
+    <label className="col-span-2 block">
+      <span className="mb-1 block text-sm font-medium text-[#2B2B2B]">
+        {label}
+      </span>
+      {hint && <p className="mb-1 text-xs text-[#6B7280]">{hint}</p>}
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        rows={rows}
+        className={textareaClassName}
+      />
+    </label>
+  );
+}
+
 function FormSection({
   title,
+  description,
   children,
+  fullWidth,
 }: {
   title: string;
+  description?: string;
   children: React.ReactNode;
+  fullWidth?: boolean;
 }) {
   return (
     <section className="rounded-xl border border-[#E5E7EB] bg-white p-6">
-      <h2 className="mb-4 text-lg font-bold text-[#0869D8]">{title}</h2>
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+      <h2 className="text-lg font-bold text-[#0869D8]">{title}</h2>
+      {description && (
+        <p className="mt-1 mb-4 text-sm text-[#6B7280]">{description}</p>
+      )}
+      {!description && <div className="mb-4" />}
+      <div className={fullWidth ? "space-y-4" : "grid gap-4 sm:grid-cols-2"}>
+        {children}
+      </div>
     </section>
   );
 }
@@ -69,6 +114,7 @@ export default function NewReportPage() {
   const router = useRouter();
   const [data, setData] = useState<ReportData>(DEFAULT_REPORT_DATA);
   const [loaded, setLoaded] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
     setData(loadReportData());
@@ -97,8 +143,40 @@ export default function NewReportPage() {
     });
   }
 
+  function updateRiskCard(
+    index: number,
+    field: keyof RiskCardData,
+    value: string,
+  ) {
+    setData((prev) => {
+      const cards = [...prev.riskCards];
+      cards[index] = { ...cards[index], [field]: value };
+      return { ...prev, riskCards: cards };
+    });
+  }
+
+  function updateDeliverable(
+    list: "includedDeliverables" | "optionalAddOns",
+    index: number,
+    field: keyof DeliverableItem,
+    value: string,
+  ) {
+    setData((prev) => {
+      const items = [...prev[list]];
+      items[index] = { ...items[index], [field]: value };
+      return { ...prev, [list]: items };
+    });
+  }
+
   function handlePreview() {
-    saveReportData(data);
+    setSaveError("");
+    const saved = saveReportData(data);
+    if (!saved) {
+      setSaveError(
+        "Could not save report data. Images may be too large for browser storage. Try removing some images or using smaller files.",
+      );
+      return;
+    }
     router.push("/reports/preview");
   }
 
@@ -187,6 +265,22 @@ export default function NewReportPage() {
           />
         </FormSection>
 
+        <FormSection
+          title="Cover Image"
+          description="Upload a map or route image for the cover slide. Large images are stored in your browser and may slow down preview. For best results, use images under 1 MB."
+          fullWidth
+        >
+          <ImageUploadField
+            label="Cover Map / Route Image"
+            value={data.coverImageUrl}
+            onChange={(url) =>
+              setData((prev) => ({ ...prev, coverImageUrl: url }))
+            }
+            previewClassName="h-48 w-full max-w-md"
+            objectFit="cover"
+          />
+        </FormSection>
+
         <FormSection title="Financial Values">
           <FormField
             label="Total Project Value (฿)"
@@ -260,7 +354,7 @@ export default function NewReportPage() {
                         onChange={(e) =>
                           updateEarthworkRow(i, "boQ", e.target.value)
                         }
-                        className="w-16 rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]"
+                        className="w-16 rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm"
                       />
                     </td>
                     <td className="px-3 py-2">
@@ -270,7 +364,7 @@ export default function NewReportPage() {
                         onChange={(e) =>
                           updateEarthworkRow(i, "itemName", e.target.value)
                         }
-                        className="w-full rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]"
+                        className="w-full rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm"
                       />
                     </td>
                     <td className="px-3 py-2">
@@ -280,7 +374,7 @@ export default function NewReportPage() {
                         onChange={(e) =>
                           updateEarthworkRow(i, "valueBaht", e.target.value)
                         }
-                        className="w-36 rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]"
+                        className="w-36 rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm"
                       />
                     </td>
                   </tr>
@@ -289,6 +383,185 @@ export default function NewReportPage() {
             </table>
           </div>
         </section>
+
+        <FormSection
+          title="Earthwork Observations"
+          description="These appear as the two key observation cards on the Earthwork slide."
+        >
+          <FormField
+            label="Observation 1 — Title"
+            value={data.observationTitle1}
+            onChange={(v) => updateField("observationTitle1", v)}
+          />
+          <FormTextarea
+            label="Observation 1 — Body"
+            value={data.observationBody1}
+            onChange={(v) => updateField("observationBody1", v)}
+            rows={3}
+          />
+          <FormField
+            label="Observation 2 — Title"
+            value={data.observationTitle2}
+            onChange={(v) => updateField("observationTitle2", v)}
+          />
+          <FormTextarea
+            label="Observation 2 — Body"
+            value={data.observationBody2}
+            onChange={(v) => updateField("observationBody2", v)}
+            rows={3}
+          />
+        </FormSection>
+
+        <FormSection
+          title="Risk Cards"
+          description="Edit the 3 risk cards on the Risk slide. Use a new line in Problem for bullet points."
+          fullWidth
+        >
+          {data.riskCards.map((card, i) => (
+            <div
+              key={i}
+              className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4"
+            >
+              <h3 className="mb-3 text-sm font-bold text-[#EF4B4D]">
+                Risk Card {i + 1}
+              </h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField
+                  label="Title"
+                  value={card.title}
+                  onChange={(v) => updateRiskCard(i, "title", v)}
+                />
+                <FormField
+                  label="Impact / Result"
+                  value={card.impact}
+                  onChange={(v) => updateRiskCard(i, "impact", v)}
+                />
+                <FormTextarea
+                  label="Problem"
+                  hint="One bullet per line"
+                  value={card.problem}
+                  onChange={(v) => updateRiskCard(i, "problem", v)}
+                  rows={3}
+                />
+                <FormTextarea
+                  label="Solution"
+                  value={card.solution}
+                  onChange={(v) => updateRiskCard(i, "solution", v)}
+                  rows={3}
+                />
+              </div>
+            </div>
+          ))}
+        </FormSection>
+
+        <FormSection
+          title="Deliverables — Included"
+          description="Items included in the standard package."
+          fullWidth
+        >
+          {data.includedDeliverables.map((item, i) => (
+            <div
+              key={i}
+              className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4"
+            >
+              <h3 className="mb-3 text-sm font-bold text-[#0869D8]">
+                Included Item {i + 1}
+              </h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField
+                  label="Title"
+                  value={item.title}
+                  onChange={(v) =>
+                    updateDeliverable("includedDeliverables", i, "title", v)
+                  }
+                />
+                <FormField
+                  label="Subtitle"
+                  value={item.subtitle}
+                  onChange={(v) =>
+                    updateDeliverable("includedDeliverables", i, "subtitle", v)
+                  }
+                />
+                <FormTextarea
+                  label="Description"
+                  value={item.description}
+                  onChange={(v) =>
+                    updateDeliverable("includedDeliverables", i, "description", v)
+                  }
+                  rows={2}
+                />
+                <ImageUploadField
+                  label="Preview Image (optional)"
+                  value={item.previewImageUrl}
+                  onChange={(url) =>
+                    updateDeliverable(
+                      "includedDeliverables",
+                      i,
+                      "previewImageUrl",
+                      url,
+                    )
+                  }
+                  previewClassName="h-24 w-full"
+                />
+              </div>
+            </div>
+          ))}
+        </FormSection>
+
+        <FormSection
+          title="Deliverables — Optional Add-ons"
+          description="Free optional items shown on the right side of the Deliverables slide."
+          fullWidth
+        >
+          {data.optionalAddOns.map((item, i) => (
+            <div
+              key={i}
+              className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4"
+            >
+              <h3 className="mb-3 text-sm font-bold text-[#008542]">
+                Optional Item {i + 1}
+              </h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField
+                  label="Title"
+                  value={item.title}
+                  onChange={(v) =>
+                    updateDeliverable("optionalAddOns", i, "title", v)
+                  }
+                />
+                <FormField
+                  label="Subtitle"
+                  value={item.subtitle}
+                  onChange={(v) =>
+                    updateDeliverable("optionalAddOns", i, "subtitle", v)
+                  }
+                />
+                <FormTextarea
+                  label="Description"
+                  value={item.description}
+                  onChange={(v) =>
+                    updateDeliverable("optionalAddOns", i, "description", v)
+                  }
+                  rows={2}
+                />
+                <ImageUploadField
+                  label="Preview Image (optional)"
+                  value={item.previewImageUrl}
+                  onChange={(url) =>
+                    updateDeliverable("optionalAddOns", i, "previewImageUrl", url)
+                  }
+                  previewClassName="h-24 w-full"
+                />
+              </div>
+            </div>
+          ))}
+        </FormSection>
+
+        {saveError && (
+          <div className="rounded-lg border border-[#EF4B4D]/30 bg-[#EF4B4D]/10 px-4 py-3 text-sm text-[#EF4B4D]">
+            {saveError}
+          </div>
+        )}
 
         <div className="no-print flex gap-4 pb-10">
           <button

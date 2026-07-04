@@ -19,30 +19,3 @@ export const COMPARISON_FEATURES = [
   { name: "Contour Line C20", nila: true, c1: false, c2: true },
   { name: "ไฟล์ CAD พร้อมปริมาณดินตัด-ดินถม", nila: true, c1: false, c2: false },
 ] as const;
-
-export const INCLUDED_DELIVERABLES = [
-  {
-    title: "Report Cut and Fill Volume",
-    description:
-      "รายงานปริมาณดินตัด-ถม พร้อมตารางสรุปและกราฟแสดงผล",
-  },
-  {
-    title: "Report GCP/CP",
-    description:
-      "รายงานจุดควบคุมพื้นที่ (GCP/CP) พร้อมภาพถ่ายและพิกัด",
-  },
-  {
-    title: "CAD File",
-    description:
-      "ไฟล์ CAD พร้อม Cross-Section และปริมาณดินตัด-ถม",
-  },
-] as const;
-
-export const OPTIONAL_ADDONS = [
-  { title: "Contour", description: "แผนที่เส้นชั้นความสูง" },
-  { title: "Orthomosaic Map", description: "แผนที่ภาพถ่ายต่อเนื่อง" },
-  { title: "Video", description: "วิดีโอบินทางโดรน" },
-  { title: "DSM / DTM", description: "โมเดลพื้นผิวดิจิทัล" },
-  { title: "Point Cloud", description: "ข้อมูล Point Cloud 3D" },
-  { title: "DEM", description: "โมเดลความสูงดิจิทัล" },
-] as const;
