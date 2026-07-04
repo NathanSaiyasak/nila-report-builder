@@ -100,3 +100,49 @@
 - Server-side PDF generation
 - Additional report types
 - Report history / saved reports list
+
+---
+
+## Session: Brand & Visual Polish (2026-07-04)
+
+### Created — Brand components
+
+| File | Why |
+|------|-----|
+| `src/components/report/NilaLogo.tsx` | Loads `/brand/nila-logo.svg` with text fallback "NILA Solutions" if missing |
+| `src/components/report/RiskCard.tsx` | Reusable risk card with Problem / Solution / Impact sections |
+
+### Modified — Shared report styling
+
+| File | Why |
+|------|-----|
+| `src/components/report/ReportHeader.tsx` | NILA logo top-right, blue accent bar left of title, larger typography |
+| `src/components/report/MetricCard.tsx` | White cards with accent top bar, optional "Best" highlight, large size variant |
+| `src/components/report/Slide.tsx` | Added `noPadding` option for full-bleed cover slide |
+
+### Modified — Slide designs
+
+| File | Why |
+|------|-----|
+| `src/components/report/slides/CoverSlide.tsx` | Blue left panel + map placeholder right, project info blocks, real logo |
+| `src/components/report/slides/ValueSlide.tsx` | Larger total project card, 3 bottom VP metric cards, summary bar |
+| `src/components/report/slides/EarthworkSlide.tsx` | Table + CSS donut chart, main earthwork row highlighted |
+| `src/components/report/slides/RiskSlide.tsx` | 3 structured risk cards (volume, cost, schedule) |
+| `src/components/report/slides/DeliverablesSlide.tsx` | Two columns: included vs optional add-ons, preview placeholders |
+| `src/components/report/slides/ComparisonSlide.tsx` | Table left + NILA highlight cards right, "Recommended" badge |
+
+### How to add/replace the NILA logo
+
+1. Place your logo file at: `public/brand/nila-logo.svg`
+2. Recommended: SVG format, transparent background
+3. The app loads it automatically in report headers and cover slide
+4. If the file is missing or broken, it shows **"NILA Solutions"** as text instead
+5. No code changes needed — just replace the file and refresh the preview
+
+### What to test
+
+1. Open preview and check all 6 slides look consistent
+2. Confirm NILA logo appears in header and cover (or text fallback)
+3. Print / Save as PDF — still 6 clean landscape pages, no toolbar
+4. Edit form data and preview — numbers and highlighting still update correctly
+5. Set main earthwork name to match a table row — that row should highlight on slide 3

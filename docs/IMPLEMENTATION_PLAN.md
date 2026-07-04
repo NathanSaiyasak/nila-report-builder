@@ -6,29 +6,30 @@ Core app built — dashboard, form, preview, 6-slide report, browser PDF export.
 
 ## Phase 1.5: Stabilization & Polish ✅
 
-### Print / PDF export
-- [x] Each slide prints as exactly one landscape page
-- [x] Toolbar and buttons hidden during print (`.no-print`)
-- [x] Zero page margins via `@page { margin: 0 }`
-- [x] Reliable page breaks on each `.report-slide`
-- [x] Print tip shown near Print button
+(See DEV_LOG.md for details — print CSS, form sections, calculation safety)
 
-### Preview page
-- [x] Top toolbar with Back to Edit + Print / Save as PDF
-- [x] Toolbar excluded from printed output
+## Phase 1.6: Brand & Visual Polish ✅
 
-### Form usability
-- [x] Fields grouped: Project Information, Financial Values, Competitor Pricing, Earthwork Items
-- [x] Earthwork table rows editable (BoQ, item name, value)
+### Brand assets
+- [x] `NilaLogo` component using `public/brand/nila-logo.svg`
+- [x] Text fallback: "NILA Solutions" if logo missing
 
-### Calculation safety
-- [x] Division-by-zero protection
-- [x] NaN / Infinity never shown in UI (shows "—" instead)
+### Slide design improvements
+- [x] Consistent report header (blue accent bar + logo)
+- [x] Premium cover slide (blue panel + map placeholder)
+- [x] Value slide dashboard layout (large total + VP cards)
+- [x] Earthwork slide (highlighted main row + CSS donut chart)
+- [x] Risk slide (3 structured risk cards)
+- [x] Deliverables slide (included vs optional, preview placeholders)
+- [x] Comparison slide (NILA highlighted as recommended)
 
-### Code cleanup
-- [x] Removed unused imports
-- [x] Moved duplicate `formatDifference` into formatters
-- [x] Centralized numeric field list in form
+### Logo instructions
+Replace `public/brand/nila-logo.svg` with your official logo file. No code changes needed.
+
+### Print / PDF (unchanged, still working)
+- Each slide prints as one landscape page
+- Toolbar hidden during print
+- Zero margins, reliable page breaks
 
 ---
 
@@ -44,7 +45,7 @@ These require explicit approval before building:
 | Excel upload | Import BoQ data from spreadsheet |
 | Multiple report types | Add more templates beyond Cut & Fill |
 | Report history | List, edit, duplicate past reports |
-| NILA logo asset | Replace text placeholder with real logo |
+| NILA logo asset | ✅ Done — replace `public/brand/nila-logo.svg` to update |
 
 ---
 
@@ -81,7 +82,9 @@ src/
 ├── components/report/
 │   ├── CutFillReport.tsx
 │   ├── MetricCard.tsx
+│   ├── NilaLogo.tsx         ← brand logo with fallback
 │   ├── ReportHeader.tsx
+│   ├── RiskCard.tsx
 │   ├── Slide.tsx
 │   └── slides/ (6 slide components)
 └── lib/
