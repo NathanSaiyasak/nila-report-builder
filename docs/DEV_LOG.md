@@ -53,3 +53,50 @@
 
 - `package.json` — no new dependencies needed
 - No backend, database, auth, or external UI libraries added
+
+---
+
+## Session: Stabilization & Polish (2026-07-04)
+
+### Modified — Print / PDF export
+
+| File | Why |
+|------|-----|
+| `src/app/globals.css` | Stronger print CSS: zero margins, full-viewport slides, `.print-area` wrapper, reliable page breaks |
+| `src/components/report/Slide.tsx` | Print-specific sizing (`print:h-screen print:w-screen`) for one-slide-per-page |
+
+### Modified — Preview page
+
+| File | Why |
+|------|-----|
+| `src/app/reports/preview/page.tsx` | Cleaner toolbar with "Back to Edit" and "Print / Save as PDF" buttons; print tip text; removed unused import; toolbar uses `.no-print` |
+
+### Modified — Form page
+
+| File | Why |
+|------|-----|
+| `src/app/reports/new/page.tsx` | Split form into 4 sections (Project, Financial, Competitor Pricing, Earthwork Items); shared input styles; helper text on earthwork table |
+
+### Modified — Calculation safety
+
+| File | Why |
+|------|-----|
+| `src/lib/formatters.ts` | Added `safeNumber()` and `formatDifference()`; invalid numbers show "—" instead of NaN |
+| `src/lib/report-calculations.ts` | All inputs sanitized via `safeNumber()`; division-by-zero returns 0; added precomputed competitor totals |
+| `src/components/report/slides/ComparisonSlide.tsx` | Uses shared `formatDifference()` and precomputed totals (removed inline duplicate) |
+
+### Modified — Documentation
+
+| File | Why |
+|------|-----|
+| `docs/IMPLEMENTATION_PLAN.md` | Added Phase 1.5 checklist and print/PDF testing steps |
+| `docs/DEV_LOG.md` | This update — records stabilization changes |
+
+### Intentionally not included yet
+
+- Supabase / database
+- Login / authentication
+- Excel upload
+- Server-side PDF generation
+- Additional report types
+- Report history / saved reports list

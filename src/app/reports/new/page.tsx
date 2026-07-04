@@ -11,6 +11,19 @@ import {
   type ReportData,
 } from "@/lib/report-data";
 
+const NUMERIC_FIELDS: (keyof ReportData)[] = [
+  "totalDistanceKm",
+  "totalProjectValue",
+  "earthworkValue",
+  "mainEarthworkValue",
+  "nilaPricePerKm",
+  "competitor1PricePerKm",
+  "competitor2PricePerKm",
+];
+
+const inputClassName =
+  "w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#2B2B2B] focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]";
+
 function FormField({
   label,
   value,
@@ -31,7 +44,7 @@ function FormField({
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#2B2B2B] focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]"
+        className={inputClassName}
       />
     </label>
   );
@@ -63,19 +76,9 @@ export default function NewReportPage() {
   }, []);
 
   function updateField(field: keyof ReportData, value: string) {
-    const numericFields: (keyof ReportData)[] = [
-      "totalDistanceKm",
-      "totalProjectValue",
-      "earthworkValue",
-      "mainEarthworkValue",
-      "nilaPricePerKm",
-      "competitor1PricePerKm",
-      "competitor2PricePerKm",
-    ];
-
     setData((prev) => ({
       ...prev,
-      [field]: numericFields.includes(field) ? Number(value) || 0 : value,
+      [field]: NUMERIC_FIELDS.includes(field) ? Number(value) || 0 : value,
     }));
   }
 
@@ -110,23 +113,21 @@ export default function NewReportPage() {
   return (
     <div className="min-h-screen bg-[#F3F4F6]">
       <header className="no-print border-b border-[#E5E7EB] bg-white px-6 py-4">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
-          <div>
-            <Link
-              href="/dashboard"
-              className="text-sm text-[#0869D8] hover:underline"
-            >
-              ← Back to Dashboard
-            </Link>
-            <h1 className="mt-1 text-xl font-bold text-[#2B2B2B]">
-              Create Cut & Fill Report
-            </h1>
-          </div>
+        <div className="mx-auto max-w-4xl">
+          <Link
+            href="/dashboard"
+            className="text-sm text-[#0869D8] hover:underline"
+          >
+            ← Back to Dashboard
+          </Link>
+          <h1 className="mt-1 text-xl font-bold text-[#2B2B2B]">
+            Create Cut & Fill Report
+          </h1>
         </div>
       </header>
 
       <main className="mx-auto max-w-4xl space-y-6 px-6 py-8">
-        <FormSection title="Project Information / ข้อมูลโครงการ">
+        <FormSection title="Project Information">
           <FormField
             label="Report Title"
             value={data.reportTitle}
@@ -186,7 +187,7 @@ export default function NewReportPage() {
           />
         </FormSection>
 
-        <FormSection title="Financial Values / มูลค่า">
+        <FormSection title="Financial Values">
           <FormField
             label="Total Project Value (฿)"
             value={data.totalProjectValue}
@@ -216,6 +217,9 @@ export default function NewReportPage() {
             onChange={(v) => updateField("nilaPricePerKm", v)}
             type="number"
           />
+        </FormSection>
+
+        <FormSection title="Competitor Pricing">
           <FormField
             label="Competitor #1 Price per Km (฿)"
             value={data.competitor1PricePerKm}
@@ -231,9 +235,12 @@ export default function NewReportPage() {
         </FormSection>
 
         <section className="rounded-xl border border-[#E5E7EB] bg-white p-6">
-          <h2 className="mb-4 text-lg font-bold text-[#0869D8]">
-            Earthwork Table / ตารางงานดิน
+          <h2 className="mb-1 text-lg font-bold text-[#0869D8]">
+            Earthwork Items
           </h2>
+          <p className="mb-4 text-sm text-[#6B7280]">
+            Edit BoQ code, item name, and value for each row.
+          </p>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -245,7 +252,7 @@ export default function NewReportPage() {
               </thead>
               <tbody>
                 {data.earthworkRows.map((row, i) => (
-                  <tr key={i} className="border-b border-[#F3F4F6]">
+                  <tr key={`${row.boQ}-${i}`} className="border-b border-[#F3F4F6]">
                     <td className="px-3 py-2">
                       <input
                         type="text"
@@ -253,7 +260,7 @@ export default function NewReportPage() {
                         onChange={(e) =>
                           updateEarthworkRow(i, "boQ", e.target.value)
                         }
-                        className="w-16 rounded border border-[#E5E7EB] px-2 py-1 text-sm"
+                        className="w-16 rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]"
                       />
                     </td>
                     <td className="px-3 py-2">
@@ -263,7 +270,7 @@ export default function NewReportPage() {
                         onChange={(e) =>
                           updateEarthworkRow(i, "itemName", e.target.value)
                         }
-                        className="w-full rounded border border-[#E5E7EB] px-2 py-1 text-sm"
+                        className="w-full rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]"
                       />
                     </td>
                     <td className="px-3 py-2">
@@ -273,7 +280,7 @@ export default function NewReportPage() {
                         onChange={(e) =>
                           updateEarthworkRow(i, "valueBaht", e.target.value)
                         }
-                        className="w-32 rounded border border-[#E5E7EB] px-2 py-1 text-sm"
+                        className="w-36 rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]"
                       />
                     </td>
                   </tr>
@@ -283,7 +290,7 @@ export default function NewReportPage() {
           </div>
         </section>
 
-        <div className="flex gap-4 pb-10">
+        <div className="no-print flex gap-4 pb-10">
           <button
             type="button"
             onClick={handlePreview}

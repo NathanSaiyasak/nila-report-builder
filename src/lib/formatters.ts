@@ -1,5 +1,10 @@
+export function safeNumber(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return value;
+}
+
 export function formatBaht(value: number): string {
-  if (!Number.isFinite(value)) return "0";
+  if (!Number.isFinite(value)) return "—";
   return value.toLocaleString("en-US", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
@@ -7,7 +12,7 @@ export function formatBaht(value: number): string {
 }
 
 export function formatPercent(value: number): string {
-  if (!Number.isFinite(value)) return "0.00%";
+  if (!Number.isFinite(value)) return "—";
   return `${value.toFixed(2)}%`;
 }
 
@@ -22,11 +27,17 @@ export function formatRatio(ratio: number): string {
 }
 
 export function formatPricePerKm(value: number): string {
-  if (!Number.isFinite(value)) return "0";
-  return value.toLocaleString("en-US", {
+  const safe = safeNumber(value);
+  return safe.toLocaleString("en-US", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   });
+}
+
+export function formatDifference(diff: number, percent: number): string {
+  if (!Number.isFinite(diff) || !Number.isFinite(percent)) return "—";
+  const sign = diff > 0 ? "+" : "";
+  return `${sign}${formatPricePerKm(diff)} ฿/กม. (${sign}${percent.toFixed(2)}%)`;
 }
 
 export function formatDateThai(dateStr: string): string {

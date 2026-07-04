@@ -1,35 +1,34 @@
 # NILA Report Builder — Implementation Plan
 
-## Phase 1: MVP (Current) ✅
+## Phase 1: MVP ✅
 
-### Step 1 — Project foundation
-- [x] Next.js App Router + TypeScript + Tailwind CSS
-- [x] Noto Sans Thai font for Thai text
-- [x] NILA color tokens in globals.css
-- [x] Print CSS for landscape PDF export
+Core app built — dashboard, form, preview, 6-slide report, browser PDF export.
 
-### Step 2 — Data layer
-- [x] `report-data.ts` — types, defaults, localStorage helpers
-- [x] `report-calculations.ts` — derived metrics
-- [x] `formatters.ts` — Baht, percent, ratio formatting
+## Phase 1.5: Stabilization & Polish ✅
 
-### Step 3 — Report components
-- [x] `Slide.tsx` — 16:9 slide wrapper
-- [x] `ReportHeader.tsx` — title + NILA logo placeholder
-- [x] `MetricCard.tsx` — metric display card
-- [x] 6 slide components (Cover, Value, Earthwork, Risk, Deliverables, Comparison)
-- [x] `CutFillReport.tsx` — assembles all slides
+### Print / PDF export
+- [x] Each slide prints as exactly one landscape page
+- [x] Toolbar and buttons hidden during print (`.no-print`)
+- [x] Zero page margins via `@page { margin: 0 }`
+- [x] Reliable page breaks on each `.report-slide`
+- [x] Print tip shown near Print button
 
-### Step 4 — Pages
-- [x] `/dashboard` — dashboard with create button
-- [x] `/reports/new` — data entry form
-- [x] `/reports/preview` — preview + print button
-- [x] `/` redirects to dashboard
+### Preview page
+- [x] Top toolbar with Back to Edit + Print / Save as PDF
+- [x] Toolbar excluded from printed output
 
-### Step 5 — Documentation
-- [x] PROJECT_BRIEF.md
-- [x] IMPLEMENTATION_PLAN.md
-- [x] DEV_LOG.md
+### Form usability
+- [x] Fields grouped: Project Information, Financial Values, Competitor Pricing, Earthwork Items
+- [x] Earthwork table rows editable (BoQ, item name, value)
+
+### Calculation safety
+- [x] Division-by-zero protection
+- [x] NaN / Infinity never shown in UI (shows "—" instead)
+
+### Code cleanup
+- [x] Removed unused imports
+- [x] Moved duplicate `formatDifference` into formatters
+- [x] Centralized numeric field list in form
 
 ---
 
@@ -49,6 +48,24 @@ These require explicit approval before building:
 
 ---
 
+## How to Test Print / PDF Export
+
+1. Open **http://localhost:3000/dashboard**
+2. Click **Create Cut & Fill Report**
+3. Click **Preview Report** (sample data is fine)
+4. Click **Print / Save as PDF**
+5. In the print dialog:
+   - Destination: **Save as PDF**
+   - Layout: **Landscape**
+   - Margins: **None** (or Minimum)
+6. Save and open the PDF
+7. Confirm:
+   - Exactly **6 pages** (one per slide)
+   - No toolbar or buttons visible
+   - Colors and Thai text render correctly
+
+---
+
 ## File Structure
 
 ```
@@ -58,7 +75,7 @@ src/
 │   ├── reports/
 │   │   ├── new/page.tsx
 │   │   └── preview/page.tsx
-│   ├── globals.css
+│   ├── globals.css          ← print CSS lives here
 │   ├── layout.tsx
 │   └── page.tsx
 ├── components/report/
@@ -66,15 +83,9 @@ src/
 │   ├── MetricCard.tsx
 │   ├── ReportHeader.tsx
 │   ├── Slide.tsx
-│   └── slides/
-│       ├── CoverSlide.tsx
-│       ├── ValueSlide.tsx
-│       ├── EarthworkSlide.tsx
-│       ├── RiskSlide.tsx
-│       ├── DeliverablesSlide.tsx
-│       └── ComparisonSlide.tsx
+│   └── slides/ (6 slide components)
 └── lib/
-    ├── formatters.ts
+    ├── formatters.ts        ← safeNumber, formatDifference
     ├── report-calculations.ts
     └── report-data.ts
 docs/

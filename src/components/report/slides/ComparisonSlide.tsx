@@ -1,6 +1,11 @@
 import type { ReportData } from "@/lib/report-data";
 import type { ReportCalculations } from "@/lib/report-calculations";
-import { formatBaht, formatPercent, formatPricePerKm } from "@/lib/formatters";
+import {
+  formatBaht,
+  formatDifference,
+  formatPercent,
+  formatPricePerKm,
+} from "@/lib/formatters";
 import { ReportHeader } from "../ReportHeader";
 import { MetricCard } from "../MetricCard";
 import { Slide } from "../Slide";
@@ -8,11 +13,6 @@ import { Slide } from "../Slide";
 interface ComparisonSlideProps {
   data: ReportData;
   calculations: ReportCalculations;
-}
-
-function formatDifference(diff: number, percent: number): string {
-  const sign = diff > 0 ? "+" : "";
-  return `${sign}${formatPricePerKm(diff)} ฿/กม. (${sign}${percent.toFixed(2)}%)`;
 }
 
 export function ComparisonSlide({ data, calculations }: ComparisonSlideProps) {
@@ -88,10 +88,7 @@ export function ComparisonSlide({ data, calculations }: ComparisonSlideProps) {
                   {formatPricePerKm(data.competitor1PricePerKm)}
                 </td>
                 <td className="px-4 py-3 text-right text-[#2B2B2B]">
-                  {formatBaht(
-                    data.competitor1PricePerKm * data.totalDistanceKm,
-                  )}{" "}
-                  ฿
+                  {formatBaht(calculations.competitor1TotalCost)} ฿
                 </td>
                 <td className="px-4 py-3 text-right font-medium text-[#EF4B4D]">
                   {formatDifference(
@@ -106,10 +103,7 @@ export function ComparisonSlide({ data, calculations }: ComparisonSlideProps) {
                   {formatPricePerKm(data.competitor2PricePerKm)}
                 </td>
                 <td className="px-4 py-3 text-right text-[#2B2B2B]">
-                  {formatBaht(
-                    data.competitor2PricePerKm * data.totalDistanceKm,
-                  )}{" "}
-                  ฿
+                  {formatBaht(calculations.competitor2TotalCost)} ฿
                 </td>
                 <td className="px-4 py-3 text-right font-medium text-[#7C522C]">
                   {formatDifference(
