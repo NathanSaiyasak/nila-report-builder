@@ -483,3 +483,132 @@ The report worked in the browser, but exported PDF looked like a scaled-down web
 | File | Changes |
 |------|---------|
 | `src/components/report/slides/ValueSlide.tsx` | Logo uses top alignment with `pt-[6px]` instead of `self-center`; header padding unchanged |
+
+---
+
+## Session: Slide 3 Earthwork Redesign (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/EarthworkSlide.tsx` | Header matched to Slide 2; Figma layout (~60/40 columns); overview cards with gray headers; icons from `public/icons`; larger typography; improved table/chart/observations |
+
+### Icons used
+
+- `overall-icon.svg` — Earthwork overview section
+- `dashboard-icon.svg` — overview metric cards
+- `wheelbarrow-icon.svg` — main work card
+- `table-icon.svg` — data table section
+- `warning-icon.svg` — key observations section
+
+---
+
+## Session: Slide 3 Overview Earthwork Refinement (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/EarthworkSlide.tsx` | Overview icons (`coin`, `percent`, `ranking`); bold headings; centered values; smaller main-work amount; no card shadows; content gradient background |
+
+---
+
+## Session: Slide 3 Overview & Table Refinement (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/EarthworkSlide.tsx` | Taller overview cards; white icons without dark circles; table center-aligned with cell borders; taller header row; body rows fill available table height |
+
+---
+
+## Session: Slide 3 Table Columns & Right Panel Wrappers (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/EarthworkSlide.tsx` | Proportional table column widths; chart and observation sections wrapped in `rgba(250,250,250,0.60)` grouped backgrounds |
+
+---
+
+## Session: Slide 3 Right-Column Shared Background (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/EarthworkSlide.tsx` | Merged chart and observations into one full-height right-column panel with `rgba(250,250,250,0.60)` extending to top, bottom, and right edges |
+
+---
+
+## Session: Slide 3 Chart & Observation Card Refinement (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/EarthworkSlide.tsx` | Tighter legend row spacing; square legend markers; removed donut center label; thicker donut ring; observation cards content-hugging |
+
+---
+
+## Session: Slide 3 Overview Typography & Spacing (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/EarthworkSlide.tsx` | Slightly larger overview card headings/values; increased internal padding; overview icons changed to black |
+
+---
+
+## Session: Slide 3 Mixed Refinements (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/EarthworkSlide.tsx` | Subheader 30px; observation cards shadow removed and accent `#FED338`; table highlight tied to dominant pie segment color; overview cards min-height increased |
+
+---
+
+## Session: Slide 4 Risk Slide Refinement (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/RiskSlide.tsx` | Header aligned to shared slide header pattern (180px, blue accent bar, 44px/30px typography, NILA logo) |
+| `src/components/report/RiskCard.tsx` | Four stacked sections with gaps; larger bold centered red header; increased body and outcome typography |
+
+---
+
+## Session: Slide 4 Risk Column Layout Refinement (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/RiskCard.tsx` | Red header min-height normalized with vertical centering; three body boxes equalized via flex; typography increased; border radius limited to top header and bottom outcome box |
+
+---
+
+## Session: Slide 6 Reward Icon Fix (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/ComparisonSlide.tsx` | Reward icon enlarged and moved outside overflow-hidden card wrapper to prevent clipping |
+
+---
+
+## Session: Slide 5 Deliverables Refinement (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/DeliverablesSlide.tsx` | Header aligned to report system; typography increased (min 17px body); preview sizing improved; 10px border radius; section bars refined |

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { ReportData } from "@/lib/report-data";
 import type { ReportCalculations } from "@/lib/report-calculations";
 import {
@@ -9,7 +10,7 @@ import {
   formatDifference,
   formatPricePerKm,
 } from "@/lib/formatters";
-import { ReportHeader } from "../ReportHeader";
+import { NilaLogo } from "../NilaLogo";
 import { Slide } from "../Slide";
 
 interface ComparisonSlideProps {
@@ -17,8 +18,11 @@ interface ComparisonSlideProps {
   calculations: ReportCalculations;
 }
 
+const CELL_BORDER = "border border-[rgba(202,202,202,0.80)]";
+const FEATURE_ROW_COUNT = COMPARISON_FEATURES.length;
+
 function CheckMark() {
-  return <span className="text-[20px] font-bold text-[#2B2B2B]">✓</span>;
+  return <span className="text-[22px] font-bold text-[#2B2B2B]">✓</span>;
 }
 
 function PricingCard({
@@ -34,31 +38,47 @@ function PricingCard({
   accent: "blue" | "gray";
   highlight?: boolean;
 }) {
-  const headerBg = accent === "blue" ? "bg-[#0869D8]" : "bg-[#4B5563]";
+  const headerBg = accent === "blue" ? "bg-[#0064E0]" : "bg-[#2C2C2C]";
 
-  return (
-    <div
-      className={`relative flex flex-1 flex-col overflow-hidden rounded-[16px] border bg-white shadow-sm ${
-        highlight ? "border-[#0869D8] ring-2 ring-[#0869D8]/30" : "border-[#E5E7EB]"
-      }`}
-    >
-      {highlight && (
-        <span className="absolute -right-[4px] -top-[4px] z-10 flex h-[44px] w-[44px] items-center justify-center rounded-full bg-[#F59E0B] text-[20px] shadow-md">
-          ✓
-        </span>
-      )}
-      <div className={`${headerBg} px-[20px] py-[16px] text-center`}>
-        <p className="text-[20px] font-bold text-white">{name}</p>
+  const cardContent = (
+    <>
+      <div
+        className={`relative flex min-h-[56px] items-center justify-center ${headerBg} px-[20px] py-[16px] text-center`}
+      >
+        <p className="text-[24px] font-extrabold text-white">{name}</p>
       </div>
-      <div className="flex flex-1 flex-col items-center justify-center p-[28px]">
-        <p className="text-[40px] font-bold leading-none text-[#2B2B2B]">
-          {price}
+      <div className="flex flex-1 flex-col items-center justify-center px-[24px] py-[24px]">
+        <p className="text-center text-[40px] font-bold leading-none text-[#2B2B2B]">
+          {price}{" "}
+          <span className="text-[22px] font-medium text-[#6B7280]">บาท/กม.</span>
         </p>
-        <p className="mt-[6px] text-[17px] text-[#6B7280]">บาท/กม.</p>
-        <span className="mt-[18px] rounded-full bg-[#F3F4F6] px-[18px] py-[10px] text-center text-[14px] leading-snug text-[#6B7280]">
+        <span className="mt-[18px] rounded-full bg-[#F3F4F6] px-[18px] py-[10px] text-center text-[18px] leading-snug text-[#6B7280]">
           {badge}
         </span>
       </div>
+    </>
+  );
+
+  if (highlight) {
+    return (
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-visible">
+        <Image
+          src="/icons/reward-icon.svg"
+          alt=""
+          width={72}
+          height={104}
+          className="pointer-events-none absolute -right-[10px] -top-[14px] z-20 h-[104px] w-auto object-contain"
+        />
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px] bg-white">
+          {cardContent}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px] bg-white">
+      {cardContent}
     </div>
   );
 }
@@ -68,79 +88,120 @@ export function ComparisonSlide({ data, calculations }: ComparisonSlideProps) {
   const c2Pct = Math.abs(calculations.competitor2DifferencePercent).toFixed(1);
 
   return (
-    <Slide className="bg-[#F3F4F6]">
-      <ReportHeader
-        title="เปรียบเทียบข้อมูลกับผู้ให้บริการเจ้าอื่น"
-        subtitle={buildReportSubtitle(data)}
-      />
-
-      <div className="flex flex-1 gap-[24px] overflow-hidden">
-        <div className="flex flex-[2.2] flex-col overflow-hidden rounded-[12px] border border-[#E5E7EB] bg-white">
-          <table className="w-full text-[16px]">
-            <thead>
-              <tr>
-                <th className="bg-[#374151] px-[18px] py-[14px] text-left font-semibold text-white">
-                  Feature / Deliverable
-                </th>
-                <th className="bg-[#0869D8] px-[14px] py-[14px] text-center font-semibold text-white">
-                  NILA
-                </th>
-                <th className="bg-[#374151] px-[14px] py-[14px] text-center font-semibold text-white">
-                  คู่เทียบ #1
-                </th>
-                <th className="bg-[#374151] px-[14px] py-[14px] text-center font-semibold text-white">
-                  คู่เทียบ #2
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {COMPARISON_FEATURES.map((feature, i) => (
-                <tr
-                  key={feature.name}
-                  className={i % 2 === 0 ? "bg-white" : "bg-[#F9FAFB]"}
-                >
-                  <td className="px-[18px] py-[12px] text-[#2B2B2B]">
-                    {feature.name}
-                  </td>
-                  <td className="bg-[#0869D8]/8 px-[14px] py-[12px] text-center">
-                    {feature.nila ? <CheckMark /> : ""}
-                  </td>
-                  <td
-                    className={`px-[14px] py-[12px] text-center ${!feature.c1 ? "bg-[#FEE2E2]/60" : ""}`}
-                  >
-                    {feature.c1 ? <CheckMark /> : ""}
-                  </td>
-                  <td
-                    className={`px-[14px] py-[12px] text-center ${!feature.c2 ? "bg-[#FEE2E2]/60" : ""}`}
-                  >
-                    {feature.c2 ? <CheckMark /> : ""}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <Slide noPadding className="bg-white">
+      <header className="flex h-[180px] shrink-0 items-start justify-between gap-[32px] border-b border-[#E5E7EB] bg-white px-[60px] pt-[44px]">
+        <div className="flex min-w-0 flex-1 items-stretch gap-[14px]">
+          <div className="w-[8px] shrink-0 self-stretch bg-[#0869D8]" />
+          <div className="min-w-0">
+            <h2 className="text-[44px] font-bold leading-tight text-[#0869D8]">
+              เปรียบเทียบข้อมูลกับผู้ให้บริการเจ้าอื่น
+            </h2>
+            <p className="text-[30px] leading-snug text-[#6B7280]">
+              {buildReportSubtitle(data)}
+            </p>
+          </div>
         </div>
+        <div className="flex shrink-0 pt-[6px]">
+          <NilaLogo height={76} />
+        </div>
+      </header>
 
-        <div className="flex flex-1 flex-col gap-[16px]">
-          <PricingCard
-            name="NILA Solutions"
-            price={formatPricePerKm(data.nilaPricePerKm)}
-            badge={`ครบทุกรายการ · ราคาต่ำสุด · รวม ${formatBaht(calculations.nilaTotalCost)} บาท`}
-            accent="blue"
-            highlight
-          />
-          <PricingCard
-            name="คู่เทียบ #1"
-            price={formatPricePerKm(data.competitor1PricePerKm)}
-            badge={`${formatDifference(calculations.competitor1Difference, calculations.competitor1DifferencePercent)} · สูงกว่า ${c1Pct}%`}
-            accent="gray"
-          />
-          <PricingCard
-            name="คู่เทียบ #2"
-            price={formatPricePerKm(data.competitor2PricePerKm)}
-            badge={`${formatDifference(calculations.competitor2Difference, calculations.competitor2DifferencePercent)} · สูงกว่า ${c2Pct}%`}
-            accent="gray"
-          />
+      <div
+        className="flex flex-1 overflow-hidden px-[60px] pb-[40px] pt-[28px]"
+        style={{
+          background:
+            "linear-gradient(122deg, #FAFAFA 12.75%, #DDD 82.6%)",
+        }}
+      >
+        <div className="flex min-h-0 flex-1 gap-[28px]">
+          <div className="flex min-h-0 flex-[2.2] flex-col overflow-hidden rounded-[12px] border border-[#E5E7EB] bg-white">
+            <table className="h-full w-full table-fixed border-collapse text-[17px]">
+              <colgroup>
+                <col style={{ width: "46%" }} />
+                <col style={{ width: "18%" }} />
+                <col style={{ width: "18%" }} />
+                <col style={{ width: "18%" }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th
+                    className={`${CELL_BORDER} bg-[#2C2C2C] px-[18px] py-[22px] text-center text-[24px] font-extrabold text-white`}
+                  >
+                    Feature / Deliverable
+                  </th>
+                  <th
+                    className={`${CELL_BORDER} bg-[#0869D8] px-[14px] py-[22px] text-center text-[24px] font-extrabold text-white`}
+                  >
+                    NILA
+                  </th>
+                  <th
+                    className={`${CELL_BORDER} bg-[#2C2C2C] px-[14px] py-[22px] text-center text-[24px] font-extrabold text-white`}
+                  >
+                    คู่เทียบ #1
+                  </th>
+                  <th
+                    className={`${CELL_BORDER} bg-[#2C2C2C] px-[14px] py-[22px] text-center text-[24px] font-extrabold text-white`}
+                  >
+                    คู่เทียบ #2
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARISON_FEATURES.map((feature, i) => (
+                  <tr
+                    key={feature.name}
+                    style={{
+                      height: `calc((100% - 68px) / ${FEATURE_ROW_COUNT})`,
+                    }}
+                    className={i % 2 === 0 ? "bg-white" : "bg-[#F9FAFB]"}
+                  >
+                    <td
+                      className={`${CELL_BORDER} px-[18px] align-middle text-left text-[#2B2B2B]`}
+                    >
+                      {feature.name}
+                    </td>
+                    <td
+                      className={`${CELL_BORDER} bg-[#0869D8]/8 px-[14px] align-middle text-center`}
+                    >
+                      {feature.nila ? <CheckMark /> : ""}
+                    </td>
+                    <td
+                      className={`${CELL_BORDER} px-[14px] align-middle text-center ${!feature.c1 ? "bg-[#FEE2E2]/60" : ""}`}
+                    >
+                      {feature.c1 ? <CheckMark /> : ""}
+                    </td>
+                    <td
+                      className={`${CELL_BORDER} px-[14px] align-middle text-center ${!feature.c2 ? "bg-[#FEE2E2]/60" : ""}`}
+                    >
+                      {feature.c2 ? <CheckMark /> : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex min-h-0 flex-1 flex-col gap-[16px]">
+            <PricingCard
+              name="NILA Solutions"
+              price={formatPricePerKm(data.nilaPricePerKm)}
+              badge={`ครบทุกรายการ · ราคาต่ำสุด · รวม ${formatBaht(calculations.nilaTotalCost)} บาท`}
+              accent="blue"
+              highlight
+            />
+            <PricingCard
+              name="คู่เทียบ #1"
+              price={formatPricePerKm(data.competitor1PricePerKm)}
+              badge={`${formatDifference(calculations.competitor1Difference, calculations.competitor1DifferencePercent)} · สูงกว่า ${c1Pct}%`}
+              accent="gray"
+            />
+            <PricingCard
+              name="คู่เทียบ #2"
+              price={formatPricePerKm(data.competitor2PricePerKm)}
+              badge={`${formatDifference(calculations.competitor2Difference, calculations.competitor2DifferencePercent)} · สูงกว่า ${c2Pct}%`}
+              accent="gray"
+            />
+          </div>
         </div>
       </div>
     </Slide>
