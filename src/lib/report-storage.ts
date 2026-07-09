@@ -5,10 +5,12 @@ import {
 } from "./report-data";
 
 export type ReportType = "cut-fill";
+export type ReportStatus = "draft" | "final";
 
 export interface SavedReport {
   id: string;
   reportType: ReportType;
+  status: ReportStatus;
   createdAt: string;
   updatedAt: string;
   data: ReportData;
@@ -60,6 +62,7 @@ function migrateLegacyReport(): void {
     const migrated: SavedReport = {
       id: generateId(),
       reportType: "cut-fill",
+      status: "draft",
       createdAt: now,
       updatedAt: now,
       data,
@@ -86,6 +89,7 @@ export function getReportById(id: string): SavedReport | null {
 
   return {
     ...report,
+    status: report.status ?? "draft",
     data: mergeReportData(report.data),
   };
 }
@@ -96,6 +100,7 @@ export function createReport(): SavedReport {
   const report: SavedReport = {
     id: generateId(),
     reportType: "cut-fill",
+    status: "draft",
     createdAt: now,
     updatedAt: now,
     data: { ...DEFAULT_REPORT_DATA },
@@ -136,6 +141,7 @@ export function duplicateReport(id: string): SavedReport | null {
   const copy: SavedReport = {
     id: generateId(),
     reportType: original.reportType,
+    status: "draft",
     createdAt: now,
     updatedAt: now,
     data: copiedData,

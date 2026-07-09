@@ -1,4 +1,5 @@
 import type { ReportData } from "@/lib/report-data";
+import { enrichReportData } from "@/lib/report-data";
 import { calculateReportMetrics } from "@/lib/report-calculations";
 import { CoverSlide } from "./slides/CoverSlide";
 import { ValueSlide } from "./slides/ValueSlide";
@@ -12,16 +13,17 @@ interface CutFillReportProps {
 }
 
 export function CutFillReport({ data }: CutFillReportProps) {
-  const calculations = calculateReportMetrics(data);
+  const reportData = enrichReportData(data);
+  const calculations = calculateReportMetrics(reportData);
 
   return (
     <div id="report-slides" className="flex flex-col gap-8 print:gap-0">
-      <CoverSlide data={data} />
-      <ValueSlide data={data} calculations={calculations} />
-      <EarthworkSlide data={data} calculations={calculations} />
-      <RiskSlide data={data} />
-      <DeliverablesSlide data={data} />
-      <ComparisonSlide data={data} calculations={calculations} />
+      <CoverSlide data={reportData} />
+      <ValueSlide data={reportData} calculations={calculations} />
+      <EarthworkSlide data={reportData} calculations={calculations} />
+      <RiskSlide data={reportData} />
+      <DeliverablesSlide data={reportData} />
+      <ComparisonSlide data={reportData} calculations={calculations} />
     </div>
   );
 }

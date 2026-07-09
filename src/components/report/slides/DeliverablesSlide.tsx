@@ -8,6 +8,9 @@ interface DeliverablesSlideProps {
   data: ReportData;
 }
 
+const SECTION_BAR_CLASS =
+  "mb-[10px] flex h-[58px] shrink-0 items-center justify-center rounded-[10px] px-[16px] text-center";
+
 function DeliverablePreview({
   imageUrl,
   variant = "small",
@@ -17,8 +20,8 @@ function DeliverablePreview({
 }) {
   const containerClass =
     variant === "large"
-      ? "h-full min-h-[140px] w-[210px]"
-      : "h-[112px] w-full";
+      ? "h-full min-h-[110px] w-[392px]"
+      : "h-[96px] w-full";
 
   if (imageUrl) {
     return (
@@ -64,33 +67,28 @@ export function DeliverablesSlide({ data }: DeliverablesSlideProps) {
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col bg-[#F3F4F6] px-[60px] pb-[48px] pt-[32px]">
-        <div className="flex min-h-0 flex-1 gap-[28px]">
-          <div className="flex min-h-0 flex-[3] flex-col">
-            <div className="mb-[16px] flex min-h-[56px] items-center justify-center rounded-[10px] bg-[#0869D8] px-[20px] py-[16px] text-center">
-              <p className="text-[24px] font-extrabold text-white">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#F3F4F6] px-[60px] pb-[36px] pt-[24px]">
+        <div className="flex min-h-0 flex-1 gap-[20px] overflow-hidden">
+          <div className="flex min-h-0 flex-[3] flex-col overflow-hidden">
+            <div className={`${SECTION_BAR_CLASS} bg-[#0869D8]`}>
+              <p className="text-[30px] font-bold leading-none text-white">
                 สิ่งที่จะได้รับ
               </p>
             </div>
-            <div className="flex min-h-0 flex-1 flex-col gap-[16px] rounded-[10px] bg-[#E5E7EB]/60 p-[16px]">
+            <div className="flex min-h-0 flex-1 flex-col gap-[12px] overflow-hidden rounded-[10px] bg-[#E5E7EB]/60 p-[12px]">
               {data.includedDeliverables.map((item, i) => (
                 <div
                   key={`included-${i}`}
-                  className="flex min-h-0 flex-1 items-stretch gap-[20px] rounded-[10px] border border-[#E5E7EB] bg-white p-[24px]"
+                  className="flex min-h-0 flex-1 items-stretch gap-[16px] overflow-hidden rounded-[10px] border border-[#E5E7EB] bg-white p-[18px]"
                 >
-                  <div className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-[#0869D8] text-[20px] font-bold text-white">
+                  <div className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full bg-[#0869D8] text-[18px] font-bold text-white">
                     {i + 1}
                   </div>
-                  <div className="flex min-w-0 flex-1 flex-col justify-center">
-                    <h4 className="text-[28px] font-bold leading-snug text-[#2B2B2B]">
+                  <div className="flex min-w-0 flex-1 flex-col justify-center overflow-hidden">
+                    <h4 className="text-[28px] font-bold leading-snug text-[#0869D8]">
                       {item.title || "—"}
                     </h4>
-                    {item.subtitle && (
-                      <p className="mt-[4px] text-[20px] font-medium text-[#0869D8]">
-                        {item.subtitle}
-                      </p>
-                    )}
-                    <p className="mt-[8px] text-[17px] leading-relaxed text-[#6B7280]">
+                    <p className="mt-[6px] text-[20px] leading-snug text-[#2D2D2D]">
                       {item.description || "—"}
                     </p>
                   </div>
@@ -103,32 +101,25 @@ export function DeliverablesSlide({ data }: DeliverablesSlideProps) {
             </div>
           </div>
 
-          <div className="flex min-h-0 flex-[2] flex-col">
-            <div className="mb-[16px] flex min-h-[56px] items-center justify-center rounded-[10px] bg-[#008542] px-[20px] py-[16px] text-center">
-              <p className="text-[24px] font-extrabold leading-snug text-white">
-                สิ่งที่สามารถขอเพิ่มเติมได้
-                <br />
-                โดยไม่มีค่าใช้จ่าย
+          <div className="flex min-h-0 flex-[2] flex-col overflow-hidden">
+            <div className={`${SECTION_BAR_CLASS} bg-[#008542]`}>
+              <p className="whitespace-nowrap text-[30px] font-bold leading-none text-white">
+                สิ่งที่สามารถขอเพิ่มเติมได้โดยไม่มีค่าใช้จ่าย
               </p>
             </div>
-            <div className="grid min-h-0 flex-1 grid-cols-2 gap-[14px] rounded-[10px] bg-[#E5E7EB]/60 p-[16px]">
+            <div className="grid min-h-0 flex-1 grid-cols-2 gap-[10px] overflow-hidden rounded-[10px] bg-[#E5E7EB]/60 p-[12px]">
               {data.optionalAddOns.map((item, i) => (
                 <div
                   key={`optional-${i}`}
-                  className="flex min-h-0 flex-col rounded-[10px] border border-[#E5E7EB] bg-white p-[18px]"
+                  className="flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-[#E5E7EB] bg-white p-[14px]"
                 >
-                  <p className="text-[22px] font-bold leading-snug text-[#008542]">
-                    • {item.title || "—"}
+                  <p className="text-[28px] font-bold leading-snug text-[#008542]">
+                    {item.title || "—"}
                   </p>
-                  {item.subtitle && (
-                    <p className="mt-[4px] text-[17px] text-[#6B7280]">
-                      {item.subtitle}
-                    </p>
-                  )}
-                  <p className="mt-[8px] flex-1 text-[17px] leading-relaxed text-[#6B7280]">
+                  <p className="mt-[6px] min-h-0 flex-1 text-[20px] leading-snug text-[#2D2D2D]">
                     {item.description || "—"}
                   </p>
-                  <div className="mt-[12px]">
+                  <div className="mt-[8px] w-full shrink-0">
                     <DeliverablePreview
                       imageUrl={item.previewImageUrl}
                       variant="small"

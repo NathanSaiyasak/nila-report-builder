@@ -1,10 +1,7 @@
 import Image from "next/image";
 import type { ReportData } from "@/lib/report-data";
 import type { ReportCalculations } from "@/lib/report-calculations";
-import {
-  buildReportSubtitle,
-  COMPARISON_FEATURES,
-} from "@/lib/report-design";
+import { buildReportSubtitle } from "@/lib/report-design";
 import {
   formatBaht,
   formatDifference,
@@ -19,11 +16,7 @@ interface ComparisonSlideProps {
 }
 
 const CELL_BORDER = "border border-[rgba(202,202,202,0.80)]";
-const FEATURE_ROW_COUNT = COMPARISON_FEATURES.length;
-
-function CheckMark() {
-  return <span className="text-[22px] font-bold text-[#2B2B2B]">✓</span>;
-}
+const TABLE_HEADER_HEIGHT = 68;
 
 function PricingCard({
   name,
@@ -86,6 +79,12 @@ function PricingCard({
 export function ComparisonSlide({ data, calculations }: ComparisonSlideProps) {
   const c1Pct = Math.abs(calculations.competitor1DifferencePercent).toFixed(1);
   const c2Pct = Math.abs(calculations.competitor2DifferencePercent).toFixed(1);
+  const features = data.comparisonFeatures;
+  const rowCount = features.length;
+  const bodyTextClass =
+    rowCount > 14 ? "text-[14px]" : rowCount > 11 ? "text-[15px]" : "text-[17px]";
+  const checkmarkClass =
+    rowCount > 14 ? "text-[18px]" : rowCount > 11 ? "text-[20px]" : "text-[22px]";
 
   return (
     <Slide noPadding className="bg-white">
@@ -115,7 +114,9 @@ export function ComparisonSlide({ data, calculations }: ComparisonSlideProps) {
       >
         <div className="flex min-h-0 flex-1 gap-[28px]">
           <div className="flex min-h-0 flex-[2.2] flex-col overflow-hidden rounded-[12px] border border-[#E5E7EB] bg-white">
-            <table className="h-full w-full table-fixed border-collapse text-[17px]">
+            <table
+              className={`h-full w-full table-fixed border-collapse ${bodyTextClass}`}
+            >
               <colgroup>
                 <col style={{ width: "46%" }} />
                 <col style={{ width: "18%" }} />
@@ -147,33 +148,57 @@ export function ComparisonSlide({ data, calculations }: ComparisonSlideProps) {
                 </tr>
               </thead>
               <tbody>
-                {COMPARISON_FEATURES.map((feature, i) => (
+                {features.map((feature, i) => (
                   <tr
-                    key={feature.name}
+                    key={feature.id}
                     style={{
-                      height: `calc((100% - 68px) / ${FEATURE_ROW_COUNT})`,
+                      height: `calc((100% - ${TABLE_HEADER_HEIGHT}px) / ${rowCount})`,
                     }}
                     className={i % 2 === 0 ? "bg-white" : "bg-[#F9FAFB]"}
                   >
                     <td
                       className={`${CELL_BORDER} px-[18px] align-middle text-left text-[#2B2B2B]`}
                     >
-                      {feature.name}
+                      {feature.featureName || "—"}
                     </td>
                     <td
                       className={`${CELL_BORDER} bg-[#0869D8]/8 px-[14px] align-middle text-center`}
                     >
-                      {feature.nila ? <CheckMark /> : ""}
+                      {feature.nila ? (
+                        <span
+                          className={`${checkmarkClass} font-bold text-[#2B2B2B]`}
+                        >
+                          ✓
+                        </span>
+                      ) : (
+                        ""
+                      )}
                     </td>
                     <td
-                      className={`${CELL_BORDER} px-[14px] align-middle text-center ${!feature.c1 ? "bg-[#FEE2E2]/60" : ""}`}
+                      className={`${CELL_BORDER} px-[14px] align-middle text-center ${!feature.competitor1 ? "bg-[#FEE2E2]/60" : ""}`}
                     >
-                      {feature.c1 ? <CheckMark /> : ""}
+                      {feature.competitor1 ? (
+                        <span
+                          className={`${checkmarkClass} font-bold text-[#2B2B2B]`}
+                        >
+                          ✓
+                        </span>
+                      ) : (
+                        ""
+                      )}
                     </td>
                     <td
-                      className={`${CELL_BORDER} px-[14px] align-middle text-center ${!feature.c2 ? "bg-[#FEE2E2]/60" : ""}`}
+                      className={`${CELL_BORDER} px-[14px] align-middle text-center ${!feature.competitor2 ? "bg-[#FEE2E2]/60" : ""}`}
                     >
-                      {feature.c2 ? <CheckMark /> : ""}
+                      {feature.competitor2 ? (
+                        <span
+                          className={`${checkmarkClass} font-bold text-[#2B2B2B]`}
+                        >
+                          ✓
+                        </span>
+                      ) : (
+                        ""
+                      )}
                     </td>
                   </tr>
                 ))}

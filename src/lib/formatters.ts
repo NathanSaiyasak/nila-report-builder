@@ -53,5 +53,36 @@ export function formatDateThai(dateStr: string): string {
 
 export function formatKmRange(startKm: string, endKm: string): string {
   if (!startKm && !endKm) return "—";
-  return `กม. ${startKm || "—"} – ${endKm || "—"}`;
+  const start = (startKm || "—").replace(/^กม\.?\s*/i, "");
+  const end = (endKm || "—").replace(/^กม\.?\s*/i, "");
+  return `กม.${start} - กม.${end}`;
+}
+
+export function resolveKilometerRange(data: {
+  kilometerRange?: string;
+  startKm?: string;
+  endKm?: string;
+}): string {
+  if (data.kilometerRange?.trim()) {
+    return data.kilometerRange.trim();
+  }
+  if (data.startKm || data.endKm) {
+    return formatKmRange(data.startKm ?? "", data.endKm ?? "");
+  }
+  return "—";
+}
+
+export function parseNumericInput(value: string): number {
+  const cleaned = value.replace(/,/g, "").trim();
+  if (!cleaned) return 0;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : 0;
+}
+
+export function formatNumericInput(value: number): string {
+  if (!Number.isFinite(value) || value === 0) return "";
+  return value.toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
 }

@@ -2,6 +2,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import type { ReportData } from "@/lib/report-data";
 import type { ReportCalculations } from "@/lib/report-calculations";
+import { getEarthworkRowColors } from "@/lib/earthwork-colors";
 import { buildReportSubtitle } from "@/lib/report-design";
 import { formatBaht, formatPercent } from "@/lib/formatters";
 import { NilaLogo } from "../NilaLogo";
@@ -11,18 +12,6 @@ interface EarthworkSlideProps {
   data: ReportData;
   calculations: ReportCalculations;
 }
-
-const CHART_COLORS = [
-  "#7C522C",
-  "#0869D8",
-  "#008542",
-  "#EF4B4D",
-  "#9333EA",
-  "#0891B2",
-  "#CA8A04",
-  "#6B7280",
-  "#EC4899",
-];
 
 function lightenHex(hex: string, mix: number): string {
   const h = hex.replace("#", "");
@@ -37,6 +26,7 @@ function lightenHex(hex: string, mix: number): string {
 
 function buildDonutGradient(
   rows: { valueBaht: number }[],
+  colors: string[],
   total: number,
 ): string {
   if (total <= 0) return "#F3F4F6";
@@ -45,7 +35,7 @@ function buildDonutGradient(
   rows.forEach((row, i) => {
     const pct = (row.valueBaht / total) * 100;
     stops.push(
-      `${CHART_COLORS[i % CHART_COLORS.length]} ${cumulative}% ${cumulative + pct}%`,
+      `${colors[i] ?? colors[colors.length - 1]} ${cumulative}% ${cumulative + pct}%`,
     );
     cumulative += pct;
   });
@@ -115,12 +105,20 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
     (a, b) => b.valueBaht - a.valueBaht,
   );
 
-  const dominantRowIndex = data.earthworkRows.reduce(
-    (best, row, idx) =>
-      row.valueBaht > data.earthworkRows[best].valueBaht ? idx : best,
-    0,
+  const rowColors = getEarthworkRowColors(
+    data.earthworkRows,
+    data.earthworkColorMode,
   );
-  const dominantColor = CHART_COLORS[dominantRowIndex % CHART_COLORS.length];
+
+  const dominantRowIndex =
+    data.earthworkRows.length > 0
+      ? data.earthworkRows.reduce(
+          (best, row, idx) =>
+            row.valueBaht > data.earthworkRows[best].valueBaht ? idx : best,
+          0,
+        )
+      : 0;
+  const dominantColor = rowColors[dominantRowIndex] ?? "#0869D8";
   const dominantRowBg = lightenHex(dominantColor, 0.88);
 
   return (
@@ -171,11 +169,11 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
                   </p>
                 </OverviewCard>
                 <OverviewCard title="งานหลัก" iconSrc="/icons/ranking-icon.svg">
-                  <p className="text-[24px] font-bold leading-snug text-[#7C522C]">
-                    {data.mainEarthworkName}
+                  <p className="text-[24px] font-bold leading-snug text-[#A1734C]">
+                    {calculations.mainEarthworkName}
                   </p>
                   <p className="mt-[8px] text-[30px] font-bold leading-none text-[#2B2B2B]">
-                    {formatBaht(data.mainEarthworkValue)}{" "}
+                    {formatBaht(calculations.mainEarthworkValue)}{" "}
                     <span className="text-[20px] font-medium">บาท</span>
                   </p>
                 </OverviewCard>
@@ -191,16 +189,18 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
               <div className="min-h-0 flex-1 overflow-hidden rounded-[12px] border border-[#E5E7EB] bg-white">
                 <table className="h-full w-full table-fixed border-collapse text-center text-[18px]">
                   <colgroup>
-                    <col style={{ width: "6%" }} />
                     <col style={{ width: "8%" }} />
-                    <col style={{ width: "38%" }} />
+                    <col style={{ width: "9%" }} />
+                    <col style={{ width: "34%" }} />
                     <col style={{ width: "20%" }} />
-                    <col style={{ width: "14%" }} />
+                    <col style={{ width: "15%" }} />
                     <col style={{ width: "14%" }} />
                   </colgroup>
                   <thead>
                     <tr className="bg-[#0869D8] text-white">
-                      <th className={`${CELL_BORDER} px-[14px] py-[18px] font-semibold`}>
+                      <th
+                        className={`${CELL_BORDER} whitespace-nowrap px-[10px] py-[18px] text-center align-middle font-semibold`}
+                      >
                         ลำดับ
                       </th>
                       <th className={`${CELL_BORDER} px-[14px] py-[18px] font-semibold`}>
@@ -324,6 +324,7 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
                     style={{
                       background: buildDonutGradient(
                         data.earthworkRows,
+                        rowColors,
                         totalRows,
                       ),
                     }}
@@ -333,18 +334,23 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
                   </div>
                 </div>
                 <div className="min-w-0 flex-1 space-y-[6px]">
-                  {sortedRows.slice(0, 6).map((item, i) => (
+                  {sortedRows.slice(0, 6).map((item) => {
+                    const originalIndex = data.earthworkRows.findIndex(
+                      (row) =>
+                        row.boQ === item.boQ && row.itemName === item.itemName,
+                    );
+                    const legendColor =
+                      rowColors[originalIndex >= 0 ? originalIndex : 0];
+
+                    return (
                     <div
-                      key={item.boQ}
+                      key={`${item.boQ}-${item.itemName}`}
                       className="flex items-center justify-between gap-[8px] text-[17px] leading-tight"
                     >
                       <div className="flex min-w-0 items-center gap-[8px]">
                         <span
                           className="h-[12px] w-[12px] shrink-0"
-                          style={{
-                            backgroundColor:
-                              CHART_COLORS[i % CHART_COLORS.length],
-                          }}
+                          style={{ backgroundColor: legendColor }}
                         />
                         <span className="truncate text-[#2B2B2B]">
                           {item.itemName}
@@ -356,34 +362,33 @@ export function EarthworkSlide({ data, calculations }: EarthworkSlideProps) {
                           : "—"}
                       </span>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-col gap-[12px]">
+            <div className="flex min-h-0 flex-1 flex-col gap-[12px] overflow-hidden">
               <SectionHeading
                 title="ข้อสังเกตสำคัญ"
                 iconSrc="/icons/warning-icon.svg"
                 colorClass="text-[#EF4B4D]"
               />
-              <div className="relative rounded-[12px] border border-[#E5E7EB] bg-white px-[20px] py-[16px]">
-                <span className="absolute right-[16px] top-[16px] h-[10px] w-[10px] rounded-full bg-[#FED338]" />
-                <p className="pr-[28px] text-[20px] font-bold leading-snug text-[#2B2B2B]">
-                  {data.observationTitle1 || "—"}
-                </p>
-                <p className="mt-[8px] text-[18px] leading-snug text-[#6B7280]">
-                  {data.observationBody1 || "—"}
-                </p>
-              </div>
-              <div className="relative rounded-[12px] border border-[#E5E7EB] bg-white px-[20px] py-[16px]">
-                <span className="absolute right-[16px] top-[16px] h-[10px] w-[10px] rounded-full bg-[#FED338]" />
-                <p className="pr-[28px] text-[20px] font-bold leading-snug text-[#2B2B2B]">
-                  {data.observationTitle2 || "—"}
-                </p>
-                <p className="mt-[8px] text-[18px] leading-snug text-[#6B7280]">
-                  {data.observationBody2 || "—"}
-                </p>
+              <div className="flex min-h-0 flex-1 flex-col gap-[12px] overflow-y-auto">
+                {data.earthworkObservations.map((observation, i) => (
+                  <div
+                    key={`observation-${i}`}
+                    className="relative shrink-0 rounded-[12px] border border-[#E5E7EB] bg-white px-[20px] py-[16px]"
+                  >
+                    <span className="absolute right-[16px] top-[16px] h-[10px] w-[10px] rounded-full bg-[#FED338]" />
+                    <p className="pr-[28px] text-[20px] font-bold leading-snug text-[#2B2B2B]">
+                      {observation.title || "—"}
+                    </p>
+                    <p className="mt-[8px] text-[18px] leading-snug text-[#6B7280]">
+                      {observation.body || "—"}
+                    </p>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

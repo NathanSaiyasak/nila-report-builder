@@ -84,6 +84,40 @@ Images in localStorage are temporary and limited in size (~5 MB total). Not suit
 ### Limitation
 Reports saved in browser localStorage only — same computer/browser. Supabase can replace this in Phase 2.
 
+## Phase 1.12: Risk Impact Lines & Dynamic Observations ✅
+
+### Slide 4 — 3-line impact structure
+- [x] Risk cards support `impactLine1`, `impactHighlight`, `impactLine3`
+- [x] Legacy `impact` field migrates to `impactHighlight`
+- [x] Impact highlight remains 36px blue; lines 1 & 3 use body text sizing
+- [x] Empty lines hidden without awkward spacing
+
+### Earthwork Observations — dynamic array
+- [x] `earthworkObservations: { title, body }[]` replaces fixed form fields
+- [x] Add Observation / Delete (minimum 1 required)
+- [x] Legacy observation fields migrated on load
+- [x] Slide 3 renders all observations; scrollable area for 3+
+
+## Phase 1.11: Admin Form & Connected Report Behavior ✅
+
+### Form improvements
+- [x] Removed District / Area input (field kept optional in data model for backward compatibility)
+- [x] Kilometer range — single flexible textarea (`kilometerRange`); legacy `startKm`/`endKm` migrated on load
+- [x] Financial inputs — text fields with comma parsing (no number spinners)
+- [x] Main Earthwork Name/Value — read-only, auto-calculated from largest earthwork row
+- [x] Earthwork Items — Add Item / Delete row; variable row count
+- [x] Earthwork colors — auto-generate or manual hex per row
+
+### Slide updates
+- [x] Cover — displays `kilometerRange` (with legacy fallback)
+- [x] Slide 2 — brown metric card `#A1734C` / `#765234`; value prop cards `#F2F2F2` without shadow
+- [x] Slide 3 — dynamic donut/legend/highlight colors; BOQ column widened slightly
+- [x] Calculations — main earthwork derived from earthwork rows at render time
+
+### Data migration
+- [x] `mergeReportData()` provides defaults for new fields on old localStorage reports
+- [x] `enrichReportData()` syncs derived main earthwork before save/preview
+
 ## Phase 1.10: PDF & Figma Design-Match Pass ✅
 
 ### PDF export fixes
@@ -115,6 +149,33 @@ Reports saved in browser localStorage only — same computer/browser. Supabase c
 4. In print dialog: **Landscape**, **No margins** (or Minimum)
 5. Confirm: **6 pages**, no toolbar, no blank pages, content not cut off
 6. Compare each page side-by-side with `docs/design-reference/slide-0X-*.png`
+
+---
+
+## Phase 1.11: Slide 5 Polish & Editable Comparison Table ✅
+
+### Slide 5 (Deliverables)
+- [x] Removed green dot from optional add-on cards; titles aligned flush left
+- [x] Optional preview images span full card width (`w-full`, `object-fit: cover`)
+- [x] Section headers slightly taller (blue + green, equal height); spacing rebalanced to avoid overflow
+
+### Slide 6 (Comparison)
+- [x] `comparisonFeatures` array on `ReportData` with default 10 rows
+- [x] Admin form: add/delete rows (min 1), edit feature name, toggle NILA / Competitor #1 / #2 checkmarks
+- [x] Slide renders from `data.comparisonFeatures`; rows distribute evenly in table
+- [x] Missing competitor checkmarks → red/pink cell; missing NILA checkmark → normal (not red)
+- [x] `mergeReportData()` / `enrichReportData()` fallback for old localStorage reports without `comparisonFeatures`
+
+---
+
+## Phase 1.12: Dynamic Risk Cards ✅
+
+### Slide 4 (Risk)
+- [x] `riskCards` array supports 1–4 cards (default remains 3 sample cards)
+- [x] Admin form: add/delete risk cards with min 1 / max 4 limits
+- [x] Slide layout adjusts card width by count (1 centered, 2–4 equal columns)
+- [x] Impact section text left-aligned; highlight stays blue 36px (scales down at 4 cards)
+- [x] `ensureRiskCards()` migrates old localStorage reports safely
 
 ---
 

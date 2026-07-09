@@ -47,10 +47,10 @@ export function SlideFrame({
   };
 
   return (
-    <section className="report-slide-wrapper mx-auto w-full max-w-[1200px] print:max-w-none">
+    <section className="report-slide-wrapper mx-auto w-full max-w-[1200px]">
       <div
         ref={wrapperRef}
-        className="report-slide-scaler relative w-full overflow-hidden rounded-xl bg-white shadow-lg print:overflow-hidden print:rounded-none print:shadow-none"
+        className="report-slide-scaler relative w-full overflow-hidden rounded-xl bg-white shadow-lg"
         style={scalerStyle}
       >
         <div

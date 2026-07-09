@@ -6,7 +6,8 @@ import { Suspense, useEffect, useState } from "react";
 import { CutFillReport } from "@/components/report/CutFillReport";
 import { ReportNotFound } from "@/components/report/ReportNotFound";
 import type { ReportData } from "@/lib/report-data";
-import { getReportById } from "@/lib/report-storage";
+import { exportReportPdf, getPdfFilename } from "@/lib/export-report-pdf";
+import { getReportById } from "@/lib/report-service";
 
 function PreviewReportContent() {
   const searchParams = useSearchParams();
@@ -14,6 +15,10 @@ function PreviewReportContent() {
 
   const [data, setData] = useState<ReportData | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     if (!reportId) {
@@ -21,22 +26,74 @@ function PreviewReportContent() {
       return;
     }
 
-    const report = getReportById(reportId);
-    if (!report) {
-      setNotFound(true);
-      return;
+    const id = reportId;
+
+    let cancelled = false;
+
+    async function loadReport() {
+      try {
+        const report = await getReportById(id);
+        if (cancelled) return;
+
+        if (!report) {
+          setNotFound(true);
+          return;
+        }
+
+        setData(report.data);
+      } catch (error) {
+        if (!cancelled) {
+          setLoadError(
+            error instanceof Error
+              ? error.message
+              : "Could not load report.",
+          );
+          setNotFound(true);
+        }
+      }
     }
 
-    setData(report.data);
+    void loadReport();
+
+    return () => {
+      cancelled = true;
+    };
   }, [reportId]);
 
-  function handlePrint() {
+  async function handleDownloadPdf() {
+    if (!data || exporting) return;
+
+    setExportError("");
+    setExporting(true);
+
+    try {
+      await exportReportPdf({
+        filename: getPdfFilename(data.reportTitle),
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "PDF generation failed. Please try again.";
+      setExportError(message);
+      window.alert(`Could not generate PDF: ${message}`);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function handleBrowserPrint() {
     window.print();
   }
 
   if (notFound || !reportId) {
     return (
-      <ReportNotFound message="No report ID was provided or this report no longer exists." />
+      <ReportNotFound
+        message={
+          loadError ||
+          "No report ID was provided or this report no longer exists."
+        }
+      />
     );
   }
 
@@ -49,7 +106,7 @@ function PreviewReportContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F3F4F6] print:bg-white">
+    <div className="min-h-screen bg-[#F3F4F6]">
       <div className="no-print sticky top-0 z-10 border-b border-[#E5E7EB] bg-white shadow-sm">
         <div className="mx-auto max-w-[1200px] px-6 py-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -69,20 +126,32 @@ function PreviewReportContent() {
               </Link>
               <button
                 type="button"
-                onClick={handlePrint}
-                className="rounded-xl bg-[#0869D8] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0557B8]"
+                onClick={handleBrowserPrint}
+                className="rounded-xl border border-[#E5E7EB] bg-white px-5 py-2.5 text-sm font-semibold text-[#2B2B2B] transition-colors hover:bg-[#F3F4F6]"
               >
-                Print / Save as PDF
+                Browser Print
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadPdf}
+                disabled={exporting}
+                className="rounded-xl bg-[#0869D8] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0557B8] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {exporting ? "Generating PDF…" : "Download PDF"}
               </button>
             </div>
           </div>
+          {exportError && (
+            <p className="mt-2 text-xs text-[#EF4B4D]">{exportError}</p>
+          )}
           <p className="mt-2 text-xs text-[#6B7280]">
-            For best result: Save as PDF, Landscape, no margins.
+            Use Download PDF for a 16:9 slide export. Browser Print is a
+            fallback only.
           </p>
         </div>
       </div>
 
-      <main className="print-area mx-auto max-w-[1200px] px-6 py-8 print:p-0">
+      <main className="print-area mx-auto max-w-[1200px] px-6 py-8">
         <CutFillReport data={data} />
       </main>
     </div>

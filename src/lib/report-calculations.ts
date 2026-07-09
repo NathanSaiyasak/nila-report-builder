@@ -1,9 +1,12 @@
 import type { ReportData } from "./report-data";
+import { getMainEarthworkFromRows } from "./report-data";
 import { safeNumber } from "./formatters";
 
 export interface ReportCalculations {
   earthworkPercentOfTotal: number;
   mainEarthworkPercentOfEarthwork: number;
+  mainEarthworkName: string;
+  mainEarthworkValue: number;
   riskSavingValue: number;
   riskCostRatio: number;
   nilaTotalCost: number;
@@ -26,7 +29,9 @@ function safeDivide(numerator: number, denominator: number): number {
 export function calculateReportMetrics(data: ReportData): ReportCalculations {
   const totalProjectValue = safeNumber(data.totalProjectValue);
   const earthworkValue = safeNumber(data.earthworkValue);
-  const mainEarthworkValue = safeNumber(data.mainEarthworkValue);
+  const mainEarthwork = getMainEarthworkFromRows(data.earthworkRows);
+  const mainEarthworkValue = mainEarthwork.value;
+  const mainEarthworkName = mainEarthwork.name;
   const totalDistanceKm = safeNumber(data.totalDistanceKm);
   const nilaPricePerKm = safeNumber(data.nilaPricePerKm);
   const competitor1PricePerKm = safeNumber(data.competitor1PricePerKm);
@@ -55,6 +60,8 @@ export function calculateReportMetrics(data: ReportData): ReportCalculations {
   return {
     earthworkPercentOfTotal,
     mainEarthworkPercentOfEarthwork,
+    mainEarthworkName,
+    mainEarthworkValue,
     riskSavingValue,
     riskCostRatio,
     nilaTotalCost,

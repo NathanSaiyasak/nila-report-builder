@@ -612,3 +612,300 @@ The report worked in the browser, but exported PDF looked like a scaled-down web
 | File | Changes |
 |------|---------|
 | `src/components/report/slides/DeliverablesSlide.tsx` | Header aligned to report system; typography increased (min 17px body); preview sizing improved; 10px border radius; section bars refined |
+
+---
+
+## Session: Slide 5 Optional Add-ons & Overflow Fix (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/DeliverablesSlide.tsx` | Optional add-on subtitles hidden; green header single line; tighter spacing to fix bottom overflow |
+
+---
+
+## Session: Slide 5 Typography & Subtitle Cleanup (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/DeliverablesSlide.tsx` | Section bars 30px bold matched height; included/optional subtitles hidden; title/description typography; larger previews |
+| `src/app/reports/new/page.tsx` | Removed subtitle inputs for included and optional deliverables |
+
+---
+
+## Session: Admin Form & Report Data Improvements (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/lib/report-data.ts` | `kilometerRange`, `earthworkColorMode`, row `color`; migration + main earthwork derivation |
+| `src/lib/earthwork-colors.ts` | Auto/manual earthwork color helpers |
+| `src/lib/formatters.ts` | `resolveKilometerRange`, numeric input parse/format |
+| `src/lib/report-calculations.ts` | Main earthwork derived from earthwork rows |
+| `src/app/reports/new/page.tsx` | Form: km range textarea, currency inputs, earthwork add/delete, color mode |
+| `src/components/report/slides/CoverSlide.tsx` | Kilometer range display |
+| `src/components/report/slides/EarthworkSlide.tsx` | Dynamic colors; BOQ column width; calculations for main item |
+| `src/components/report/slides/ValueSlide.tsx` | Calculated main earthwork fields |
+| `src/components/report/SolidMetricCard.tsx` | Brown palette `#A1734C` / `#765234` |
+| `src/components/report/ValuePropCard.tsx` | Brown text `#A1734C`; card bg `#F2F2F2`; no shadow |
+| `src/components/report/CutFillReport.tsx` | Enriched report data before render |
+
+---
+
+## Session: Risk Impact Lines & Dynamic Observations (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/lib/report-data.ts` | Risk card 3-line impact fields; `earthworkObservations` array; migration helpers |
+| `src/components/report/RiskCard.tsx` | 3-line impact rendering in bottom box |
+| `src/components/report/slides/RiskSlide.tsx` | Passes new impact fields |
+| `src/components/report/slides/EarthworkSlide.tsx` | Dynamic observation cards from array |
+| `src/app/reports/new/page.tsx` | Risk impact inputs; observation add/delete UI |
+
+---
+
+## Session: Slide 5 Refinements & Slide 6 Editable Comparison (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/components/report/slides/DeliverablesSlide.tsx` | Removed green dot from optional add-ons; titles/descriptions flush left; optional preview images full card width; section headers slightly taller (`58px`); spacing tuned to prevent bottom overflow |
+| `src/lib/report-data.ts` | Added `ComparisonFeature` type and `comparisonFeatures` array; defaults from `COMPARISON_FEATURES`; `normalizeComparisonFeatures` / `ensureComparisonFeatures` migration for old reports |
+| `src/components/report/slides/ComparisonSlide.tsx` | Renders dynamic `comparisonFeatures`; competitor missing checkmarks show red cells; NILA missing stays normal; row height scales with row count |
+| `src/app/reports/new/page.tsx` | Admin section: add/delete feature rows, edit names, toggle NILA / Competitor #1 / #2 checkmarks (min 1 row) |
+| `docs/DEV_LOG.md` | This entry |
+| `docs/IMPLEMENTATION_PLAN.md` | Slide 5/6 comparison table checklist items |
+
+---
+
+## Session: Admin Form Reorganized by Slide Order (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/app/reports/new/page.tsx` | Form sections reordered to match slides 1–6; slide-prefixed titles and helper descriptions; no data/calculation/preview logic changed |
+
+### New form section order
+
+1. **Slide 1 — Cover / Project Information** — project fields + cover image upload
+2. **Slide 2 — Project Value & Value Proposition** — financial values, NILA/competitor pricing, read-only main earthwork
+3. **Slide 3 — Earthwork Detail Analysis** — earthwork items table, color mode, observations
+4. **Slide 4 — Risk Analysis** — risk cards with impact lines
+5. **Slide 5 — Deliverables** — included deliverables + optional add-ons
+6. **Slide 6 — Competitor / Feature Comparison** — comparison feature table (prices cross-referenced to Slide 2)
+
+Report output, calculations, localStorage, and PDF export unchanged.
+
+---
+
+## Session: Dynamic Risk Cards (2026-07-05)
+
+### Modified
+
+| File | Changes |
+|------|---------|
+| `src/lib/report-data.ts` | `MIN_RISK_CARDS` / `MAX_RISK_CARDS`, `EMPTY_RISK_CARD`, `ensureRiskCards()` for 1–4 cards; old reports migrate via `mergeRiskCards` |
+| `src/components/report/RiskCard.tsx` | Left-aligned impact section; typography scales for 1 vs 4 cards |
+| `src/components/report/slides/RiskSlide.tsx` | Dynamic column layout (1 centered, 2–4 equal columns); gap adjusts by card count |
+| `src/app/reports/new/page.tsx` | Add/delete risk cards (min 1, max 4) in Slide 4 form section |
+| `docs/DEV_LOG.md` | This entry |
+| `docs/IMPLEMENTATION_PLAN.md` | Dynamic risk cards checklist |
+
+---
+
+## Session: Admin Form Input Focus Fix (2026-07-05)
+
+### Root cause
+
+Earthwork table rows used `key={\`${row.boQ}-${i}\`}`. Typing in the BoQ field changed the React key on every keystroke, remounting the row and blurring the input.
+
+### Fix
+
+| File | Changes |
+|------|---------|
+| `src/lib/report-data.ts` | Added stable `id` to `EarthworkRow`, `EarthworkObservation`, `RiskCardData`, and `DeliverableItem`; `ensureStableId()` / `createRowId()` helpers; IDs assigned once on load/add/migration |
+| `src/app/reports/new/page.tsx` | All dynamic list keys now use `row.id`; new rows get `createRowId()` at add time |
+
+Migration runs in `mergeReportData()` on load/save only — not on each keystroke.
+
+---
+
+## Session: Print/PDF Right-Side Cutoff Fix (2026-07-05)
+
+### Problem
+
+Print used `100vw` / `100vh` scaling, which does not match the printable page area in Chrome — slides were scaled too large and clipped on the right.
+
+### Fix
+
+| File | Changes |
+|------|---------|
+| `src/app/globals.css` | Print CSS uses `@page { size: A4 landscape; margin: 0 }`, page wrappers sized to `297mm × 210mm`, canvas scaled with `--print-scale: min(297mm/1920px, 210mm/1080px)` centered via flexbox; preserves `print-color-adjust: exact` |
+
+### Recommended print settings
+
+- Layout: **Landscape**
+- Margins: **None**
+- Background graphics: **On**
+- Expected result: **6 pages**, full slide visible, no toolbar
+
+---
+
+## Session: Print/PDF Cutoff Fix — Top-Left Scale (2026-07-05)
+
+### Problem
+
+Center-origin transform scaling inside `overflow: hidden` wrappers still clipped the right edge in Chrome print.
+
+### Fix
+
+| File | Changes |
+|------|---------|
+| `src/app/globals.css` | Print canvas uses `transform-origin: top left`; scaler sized to `calc(1920px * --print-scale)` × `calc(1080px * --print-scale)`; wrapper centers scaler on A4 page; safer scale `min(287mm/1920px, 200mm/1080px)` with fallback `0.565`; print `overflow: visible` on wrappers |
+| `src/components/report/SlideFrame.tsx` | `print:overflow-visible` on scaler (screen still `overflow-hidden`) |
+
+### CSS selectors updated in `@media print`
+
+- `:root` — `--print-scale`, page dimensions
+- `html`, `body`
+- `.print-area`, `#report-slides`, `.min-h-screen`
+- `.report-slide-wrapper`
+- `.report-slide-wrapper:last-child`
+- `.report-slide-scaler`
+- `.report-slide-canvas`
+
+---
+
+## Session: Print Export — True 16:9 Slide Page (2026-07-05)
+
+### Problem
+
+A4 landscape with conservative safe scale (`0.565`) prevented cropping but made slides look tiny with large white margins.
+
+### Fix
+
+| File | Changes |
+|------|---------|
+| `src/app/globals.css` | `@page { size: 13.333in 7.5in }` (16:9); scaler fixed at `1280px × 720px`; canvas `scale(0.6666667)` from top-left; removed A4/mm safe-scale rules |
+
+### CSS selectors updated in `@media print`
+
+- `@page` — `13.333in × 7.5in`, margin 0
+- `:root` — `--print-scale: 0.6666667` only
+- `html`, `body`
+- `.no-print`
+- `.print-area`, `#report-slides`, `.min-h-screen`
+- `.report-slide-wrapper` — `13.333in × 7.5in`, fills page
+- `.report-slide-wrapper:last-child`
+- `.report-slide-scaler` — `1280px × 720px`
+- `.report-slide-canvas` — `scale(0.6666667)`, `transform-origin: top left`
+
+### Recommended print settings
+
+- Destination: **Save as PDF**
+- Margins: **None** (if available)
+- Background graphics: **On**
+- Expected: **6 pages**, each 16:9, slide fills page, no crop
+
+---
+
+## Session: Direct Client-Side PDF Export (2026-07-05)
+
+### Problem
+
+Chrome Print / Save as PDF was unreliable — cropping, tiny slides, or broken layout despite multiple print CSS attempts.
+
+### Solution
+
+Primary export now uses client-side capture + jsPDF instead of browser print dialog.
+
+### Packages added
+
+- `jspdf`
+- `html-to-image`
+
+### Files changed
+
+| File | Changes |
+|------|---------|
+| `src/lib/export-report-pdf.ts` | Captures each `.report-slide-canvas` (1920×1080) via html-to-image; builds 16:9 PDF (1920×1080 px pages) with jsPDF |
+| `src/app/reports/preview/page.tsx` | **Download PDF** primary button; **Browser Print** fallback; loading/error states |
+| `src/app/globals.css` | Removed A4/16:9 print scaling; minimal `.no-print` fallback only |
+| `src/components/report/SlideFrame.tsx` | Removed print-specific Tailwind overrides |
+| `package.json` / `package-lock.json` | New dependencies |
+
+### How export works
+
+1. Wait for fonts and slide images to load
+2. For each `.report-slide-canvas`, temporarily remove preview `transform`, capture at 1920×1080 (`pixelRatio: 1.5`)
+3. Add each PNG as one jsPDF page (`1920×1080` px, landscape)
+4. Download as `{report title}.pdf` or `nila-cut-fill-report.pdf`
+
+---
+
+## Session: Supabase Integration (2026-07-09)
+
+### Packages added
+
+- `@supabase/supabase-js`
+- `@supabase/ssr`
+
+### New files
+
+| File | Purpose |
+|------|---------|
+| `src/lib/supabase/config.ts` | `isSupabaseConfigured()`, bucket name |
+| `src/lib/supabase/client.ts` | Browser Supabase client |
+| `src/lib/supabase/server.ts` | Server Supabase client (cookies) |
+| `src/lib/supabase/middleware.ts` | Session refresh + auth redirect |
+| `src/middleware.ts` | Applies session middleware |
+| `src/lib/report-service.ts` | Async report CRUD (Supabase + localStorage fallback) |
+| `src/lib/report-assets.ts` | Upload data-URL images to Storage on save |
+| `src/app/login/page.tsx` | Email/password sign-in |
+| `src/app/auth/callback/route.ts` | OAuth / magic-link code exchange |
+| `supabase/schema.sql` | Tables, RLS, storage bucket policies |
+
+### Modified files
+
+| File | Changes |
+|------|---------|
+| `src/lib/report-storage.ts` | Added `status` field (`draft` \| `final`) |
+| `src/components/dashboard/DashboardReportManager.tsx` | Async report-service; draft badge; sign out; cloud sync message |
+| `src/app/reports/new/page.tsx` | Async load/save; **Save Draft** button |
+| `src/app/reports/preview/page.tsx` | Async load from Supabase |
+| `src/components/report/SlideImage.tsx` | `crossOrigin` for remote URLs (PDF export) |
+| `src/lib/export-report-pdf.ts` | Unchanged (remote images use `crossOrigin` on `SlideImage`) |
+
+### Auth & data model
+
+- Middleware redirects unauthenticated users to `/login`
+- Only users listed in `admin_users` can read/write reports (RLS via `is_admin()`)
+- Reports stored in `reports` table (`data` jsonb, `status` draft/final)
+- Images uploaded to `report-assets` Storage bucket on save; public URLs in jsonb
+- Falls back to localStorage when env vars are missing
+
+### Setup (Supabase Dashboard)
+
+1. Run `supabase/schema.sql` in SQL Editor
+2. Enable Email auth (Authentication → Providers)
+3. Create a user (Authentication → Users)
+4. Whitelist admin:
+   ```sql
+   insert into public.admin_users (user_id, email)
+   select id, email from auth.users where email = 'your@email.com';
+   ```
+
+### Env vars (`.env.local`)
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+
+No service role key in the app.

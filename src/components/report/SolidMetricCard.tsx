@@ -25,9 +25,9 @@ const colors = {
     footer: "bg-[#006B35]",
   },
   brown: {
-    header: "bg-[#5E3F21]",
-    body: "bg-[#7C522C]",
-    footer: "bg-[#5E3F21]",
+    header: "bg-[#765234]",
+    body: "bg-[#A1734C]",
+    footer: "bg-[#765234]",
   },
 };
 

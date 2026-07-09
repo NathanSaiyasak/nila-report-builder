@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import type { ReportData } from "@/lib/report-data";
-import { formatDateThai, formatKmRange } from "@/lib/formatters";
+import { formatDateThai, resolveKilometerRange } from "@/lib/formatters";
 import { NilaLogo } from "../NilaLogo";
 import { SlideImage } from "../SlideImage";
 import { Slide } from "../Slide";
@@ -95,7 +95,7 @@ export function CoverSlide({ data }: CoverSlideProps) {
             <div className="mt-[48px] space-y-[12px]">
               <InfoRow
                 label="ช่วงกิโลเมตร : "
-                value={formatKmRange(data.startKm, data.endKm)}
+                value={resolveKilometerRange(data)}
               />
               <InfoRow
                 label="ระยะทางรวม : "
@@ -116,11 +116,11 @@ export function CoverSlide({ data }: CoverSlideProps) {
             </div>
           </div>
 
-          <div className="flex gap-[16px]">
-            <span className="rounded-[2px] border border-[#FAFAFA] bg-white/20 px-[24px] py-[10px] text-[24px] font-bold text-white">
+          <div className="flex items-center gap-[16px]">
+            <span className="w-fit shrink-0 whitespace-nowrap rounded-[2px] border border-[#FAFAFA] bg-white/20 px-[24px] py-[10px] text-[24px] font-bold text-white">
               {formatDateThai(data.reportDate)}
             </span>
-            <span className="rounded-[2px] border border-[#FAFAFA] bg-white/20 px-[24px] py-[10px] text-[24px] font-bold text-white">
+            <span className="shrink-0 rounded-[2px] border border-[#FAFAFA] bg-white/20 px-[24px] py-[10px] text-[24px] font-bold text-white">
               Produce by NILA Solutions
             </span>
           </div>

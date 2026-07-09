@@ -57,8 +57,8 @@ export function ValueSlide({ data, calculations }: ValueSlideProps) {
             layout="stacked"
           />
           <SolidMetricCard
-            label={`งาน ${data.mainEarthworkName} สูงสุด`}
-            amount={formatBaht(data.mainEarthworkValue)}
+            label={`งาน ${calculations.mainEarthworkName} สูงสุด`}
+            amount={formatBaht(calculations.mainEarthworkValue)}
             badgePercent={formatPercent(
               calculations.mainEarthworkPercentOfEarthwork,
             )}
@@ -79,7 +79,7 @@ export function ValueSlide({ data, calculations }: ValueSlideProps) {
                 label="ลดต้นทุนความเสี่ยงที่อาจเกิดขึ้นได้เป็นจำนวน"
                 amount={formatBaht(calculations.riskSavingValue)}
                 unit="บาท"
-                badge={`คิดจากค่าคลาดเคลื่อน 5 - 10% ของงาน ${data.mainEarthworkName}`}
+                badge={`คิดจากค่าคลาดเคลื่อน 5 - 10% ของงาน ${calculations.mainEarthworkName}`}
                 valueColor="brown"
                 iconSrc="/icons/report-warning.png"
               />

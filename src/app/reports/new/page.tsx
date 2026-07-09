@@ -6,19 +6,36 @@ import { Suspense, useEffect, useState } from "react";
 import { ImageUploadField } from "@/components/form/ImageUploadField";
 import { ReportNotFound } from "@/components/report/ReportNotFound";
 import {
+  createRowId,
   DEFAULT_REPORT_DATA,
+  type ComparisonFeature,
   type DeliverableItem,
+  type EarthworkColorMode,
+  type EarthworkObservation,
   type EarthworkRow,
+  EMPTY_RISK_CARD,
+  enrichReportData,
+  getMainEarthworkFromRows,
+  MAX_RISK_CARDS,
   type ReportData,
   type RiskCardData,
 } from "@/lib/report-data";
-import { getReportById, updateReport } from "@/lib/report-storage";
+import {
+  formatNumericInput,
+  parseNumericInput,
+} from "@/lib/formatters";
+import {
+  getReportById,
+  saveReportDraft,
+  updateReport,
+} from "@/lib/report-service";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 
-const NUMERIC_FIELDS: (keyof ReportData)[] = [
-  "totalDistanceKm",
+const NUMERIC_FIELDS: (keyof ReportData)[] = ["totalDistanceKm"];
+
+const CURRENCY_FIELDS: (keyof ReportData)[] = [
   "totalProjectValue",
   "earthworkValue",
-  "mainEarthworkValue",
   "nilaPricePerKm",
   "competitor1PricePerKm",
   "competitor2PricePerKm",
@@ -52,6 +69,53 @@ function FormField({
         onChange={(e) => onChange(e.target.value)}
         className={inputClassName}
       />
+    </label>
+  );
+}
+
+function CurrencyField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-medium text-[#2B2B2B]">
+        {label}
+      </span>
+      <input
+        type="text"
+        inputMode="numeric"
+        value={formatNumericInput(value)}
+        onChange={(e) => onChange(parseNumericInput(e.target.value))}
+        className={inputClassName}
+      />
+    </label>
+  );
+}
+
+function ReadOnlyField({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-medium text-[#2B2B2B]">
+        {label}
+      </span>
+      {hint && <p className="mb-1 text-xs text-[#6B7280]">{hint}</p>}
+      <div className="w-full rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-2 text-sm text-[#2B2B2B]">
+        {value || "—"}
+      </div>
     </label>
   );
 }
@@ -133,6 +197,9 @@ function NewReportForm() {
   const [loaded, setLoaded] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [draftSaved, setDraftSaved] = useState(false);
+  const supabaseEnabled = isSupabaseConfigured();
 
   useEffect(() => {
     if (!reportId) {
@@ -141,21 +208,51 @@ function NewReportForm() {
       return;
     }
 
-    const report = getReportById(reportId);
-    if (!report) {
-      setNotFound(true);
-      setLoaded(true);
-      return;
+    const id = reportId;
+
+    let cancelled = false;
+
+    async function loadReport() {
+      try {
+        const report = await getReportById(id);
+        if (cancelled) return;
+
+        if (!report) {
+          setNotFound(true);
+        } else {
+          setData(report.data);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setSaveError(
+            error instanceof Error
+              ? error.message
+              : "Could not load report.",
+          );
+          setNotFound(true);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoaded(true);
+        }
+      }
     }
 
-    setData(report.data);
-    setLoaded(true);
+    void loadReport();
+
+    return () => {
+      cancelled = true;
+    };
   }, [reportId]);
 
   function updateField(field: keyof ReportData, value: string) {
     setData((prev) => ({
       ...prev,
-      [field]: NUMERIC_FIELDS.includes(field) ? Number(value) || 0 : value,
+      [field]: NUMERIC_FIELDS.includes(field)
+        ? parseNumericInput(value)
+        : CURRENCY_FIELDS.includes(field)
+          ? parseNumericInput(value)
+          : value,
     }));
   }
 
@@ -168,10 +265,89 @@ function NewReportForm() {
       const rows = [...prev.earthworkRows];
       rows[index] = {
         ...rows[index],
-        [field]: field === "valueBaht" ? Number(value) || 0 : value,
+        [field]:
+          field === "valueBaht" ? parseNumericInput(value) : value,
       };
       return { ...prev, earthworkRows: rows };
     });
+  }
+
+  function addEarthworkRow() {
+    setData((prev) => ({
+      ...prev,
+      earthworkRows: [
+        ...prev.earthworkRows,
+        {
+          id: createRowId("ew"),
+          boQ: "",
+          itemName: "",
+          valueBaht: 0,
+          color: "",
+        },
+      ],
+    }));
+  }
+
+  function deleteEarthworkRow(index: number) {
+    if (
+      !window.confirm(
+        "Delete this earthwork item? This cannot be undone after saving.",
+      )
+    ) {
+      return;
+    }
+
+    setData((prev) => ({
+      ...prev,
+      earthworkRows: prev.earthworkRows.filter((_, i) => i !== index),
+    }));
+  }
+
+  function updateEarthworkColorMode(mode: EarthworkColorMode) {
+    setData((prev) => ({ ...prev, earthworkColorMode: mode }));
+  }
+
+  function updateObservation(
+    index: number,
+    field: keyof EarthworkObservation,
+    value: string,
+  ) {
+    setData((prev) => {
+      const observations = [...prev.earthworkObservations];
+      observations[index] = { ...observations[index], [field]: value };
+      return { ...prev, earthworkObservations: observations };
+    });
+  }
+
+  function addObservation() {
+    setData((prev) => ({
+      ...prev,
+      earthworkObservations: [
+        ...prev.earthworkObservations,
+        { id: createRowId("obs"), title: "", body: "" },
+      ],
+    }));
+  }
+
+  function deleteObservation(index: number) {
+    if (data.earthworkObservations.length <= 1) {
+      return;
+    }
+
+    if (
+      !window.confirm(
+        "Delete this observation? At least one observation must remain.",
+      )
+    ) {
+      return;
+    }
+
+    setData((prev) => ({
+      ...prev,
+      earthworkObservations: prev.earthworkObservations.filter(
+        (_, i) => i !== index,
+      ),
+    }));
   }
 
   function updateRiskCard(
@@ -184,6 +360,36 @@ function NewReportForm() {
       cards[index] = { ...cards[index], [field]: value };
       return { ...prev, riskCards: cards };
     });
+  }
+
+  function addRiskCard() {
+    if (data.riskCards.length >= MAX_RISK_CARDS) {
+      return;
+    }
+
+    setData((prev) => ({
+      ...prev,
+      riskCards: [...prev.riskCards, { ...EMPTY_RISK_CARD, id: createRowId("risk") }],
+    }));
+  }
+
+  function deleteRiskCard(index: number) {
+    if (data.riskCards.length <= 1) {
+      return;
+    }
+
+    if (
+      !window.confirm(
+        "Delete this risk card? At least one risk card must remain.",
+      )
+    ) {
+      return;
+    }
+
+    setData((prev) => ({
+      ...prev,
+      riskCards: prev.riskCards.filter((_, i) => i !== index),
+    }));
   }
 
   function updateDeliverable(
@@ -199,17 +405,95 @@ function NewReportForm() {
     });
   }
 
-  function handlePreview() {
-    if (!reportId) return;
-    setSaveError("");
-    const saved = updateReport(reportId, data);
-    if (!saved) {
-      setSaveError(
-        "Could not save report data. Images may be too large for browser storage. Try removing some images or using smaller files.",
-      );
+  function updateComparisonFeature(
+    index: number,
+    field: keyof ComparisonFeature,
+    value: string | boolean,
+  ) {
+    setData((prev) => {
+      const rows = [...prev.comparisonFeatures];
+      rows[index] = { ...rows[index], [field]: value };
+      return { ...prev, comparisonFeatures: rows };
+    });
+  }
+
+  function addComparisonFeature() {
+    setData((prev) => ({
+      ...prev,
+      comparisonFeatures: [
+        ...prev.comparisonFeatures,
+        {
+          id: crypto.randomUUID(),
+          featureName: "",
+          nila: true,
+          competitor1: false,
+          competitor2: false,
+        },
+      ],
+    }));
+  }
+
+  function deleteComparisonFeature(index: number) {
+    if (data.comparisonFeatures.length <= 1) {
       return;
     }
-    router.push(`/reports/preview?id=${reportId}`);
+
+    if (
+      !window.confirm(
+        "Delete this feature row? At least one row must remain.",
+      )
+    ) {
+      return;
+    }
+
+    setData((prev) => ({
+      ...prev,
+      comparisonFeatures: prev.comparisonFeatures.filter((_, i) => i !== index),
+    }));
+  }
+
+  async function handleSaveDraft() {
+    if (!reportId || saving) return;
+    setSaveError("");
+    setDraftSaved(false);
+    setSaving(true);
+
+    try {
+      const saved = await saveReportDraft(reportId, enrichReportData(data));
+      if (!saved) {
+        setSaveError(
+          supabaseEnabled
+            ? "Could not save draft. Check your connection and try again."
+            : "Could not save report data. Images may be too large for browser storage.",
+        );
+        return;
+      }
+      setDraftSaved(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handlePreview() {
+    if (!reportId || saving) return;
+    setSaveError("");
+    setDraftSaved(false);
+    setSaving(true);
+
+    try {
+      const saved = await updateReport(reportId, enrichReportData(data), "final");
+      if (!saved) {
+        setSaveError(
+          supabaseEnabled
+            ? "Could not save report. Check your connection and try again."
+            : "Could not save report data. Images may be too large for browser storage. Try removing some images or using smaller files.",
+        );
+        return;
+      }
+      router.push(`/reports/preview?id=${reportId}`);
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (!loaded) {
@@ -225,6 +509,8 @@ function NewReportForm() {
       <ReportNotFound message="No report ID was provided or this report no longer exists." />
     );
   }
+
+  const mainEarthwork = getMainEarthworkFromRows(data.earthworkRows);
 
   return (
     <div className="min-h-screen bg-[#F3F4F6]">
@@ -243,71 +529,62 @@ function NewReportForm() {
       </header>
 
       <main className="mx-auto max-w-4xl space-y-6 px-6 py-8">
-        <FormSection title="Project Information">
-          <FormField
-            label="Report Title"
-            value={data.reportTitle}
-            onChange={(v) => updateField("reportTitle", v)}
-          />
-          <FormField
-            label="Highway Number / หมายเลขทางหลวง"
-            value={data.highwayNumber}
-            onChange={(v) => updateField("highwayNumber", v)}
-          />
-          <FormField
-            label="Route Name / ชื่อเส้นทาง"
-            value={data.routeName}
-            onChange={(v) => updateField("routeName", v)}
-          />
-          <FormField
-            label="District / Area / อำเภอ-จังหวัด"
-            value={data.districtOrArea}
-            onChange={(v) => updateField("districtOrArea", v)}
-          />
-          <FormField
-            label="Contractor Name / ผู้รับเหมา"
-            value={data.contractorName}
-            onChange={(v) => updateField("contractorName", v)}
-          />
-          <FormField
-            label="Owner Name / ผู้ว่าจ้าง"
-            value={data.ownerName}
-            onChange={(v) => updateField("ownerName", v)}
-          />
-          <FormField
-            label="Work Type / ประเภทงาน"
-            value={data.workType}
-            onChange={(v) => updateField("workType", v)}
-          />
-          <FormField
-            label="Start Km"
-            value={data.startKm}
-            onChange={(v) => updateField("startKm", v)}
-          />
-          <FormField
-            label="End Km"
-            value={data.endKm}
-            onChange={(v) => updateField("endKm", v)}
-          />
-          <FormField
-            label="Total Distance (km)"
-            value={data.totalDistanceKm}
-            onChange={(v) => updateField("totalDistanceKm", v)}
-            type="number"
-          />
-          <FormField
-            label="Report Date"
-            value={data.reportDate}
-            onChange={(v) => updateField("reportDate", v)}
-            type="date"
-          />
-        </FormSection>
-
         <FormSection
-          title="Cover Image"
-          description="Upload a map or route image for the cover slide. Large images are stored in your browser and may slow down preview. For best results, use images under 1 MB."
+          title="Slide 1 — Cover / Project Information"
+          description="Project details and cover map for the first slide."
           fullWidth
         >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label="Report Title"
+              value={data.reportTitle}
+              onChange={(v) => updateField("reportTitle", v)}
+            />
+            <FormField
+              label="Highway Number / หมายเลขทางหลวง"
+              value={data.highwayNumber}
+              onChange={(v) => updateField("highwayNumber", v)}
+            />
+            <FormField
+              label="Route Name / ชื่อเส้นทาง"
+              value={data.routeName}
+              onChange={(v) => updateField("routeName", v)}
+            />
+            <FormField
+              label="Contractor Name / ผู้รับเหมา"
+              value={data.contractorName}
+              onChange={(v) => updateField("contractorName", v)}
+            />
+            <FormField
+              label="Owner Name / ผู้ว่าจ้าง"
+              value={data.ownerName}
+              onChange={(v) => updateField("ownerName", v)}
+            />
+            <FormField
+              label="Work Type / ประเภทงาน"
+              value={data.workType}
+              onChange={(v) => updateField("workType", v)}
+            />
+            <FormTextarea
+              label="Kilometer Range / ช่วงกิโลเมตร"
+              hint='Example: กม.3+515.000 - กม.7+060.000 และ กม.16+000.000 - กม.28+400.000'
+              value={data.kilometerRange}
+              onChange={(v) => updateField("kilometerRange", v)}
+              rows={2}
+            />
+            <FormField
+              label="Total Distance (km)"
+              value={data.totalDistanceKm}
+              onChange={(v) => updateField("totalDistanceKm", v)}
+              type="text"
+            />
+            <FormField
+              label="Report Date"
+              value={data.reportDate}
+              onChange={(v) => updateField("reportDate", v)}
+              type="date"
+            />
+          </div>
           <ImageUploadField
             label="Cover Map / Route Image"
             value={data.coverImageUrl}
@@ -317,152 +594,264 @@ function NewReportForm() {
             previewClassName="h-48 w-full max-w-md"
             objectFit="cover"
           />
+          <p className="text-xs text-[#6B7280]">
+            {supabaseEnabled
+              ? "Images are uploaded to cloud storage when you save."
+              : "Large images are stored in your browser and may slow down preview. For best results, use images under 1 MB."}
+          </p>
         </FormSection>
 
-        <FormSection title="Financial Values">
-          <FormField
+        <FormSection
+          title="Slide 2 — Project Value & Value Proposition"
+          description="Financial metrics for the Value slide. Value proposition cards are calculated from these fields, earthwork items, and total distance."
+        >
+          <CurrencyField
             label="Total Project Value (฿)"
             value={data.totalProjectValue}
-            onChange={(v) => updateField("totalProjectValue", v)}
-            type="number"
+            onChange={(v) =>
+              setData((prev) => ({ ...prev, totalProjectValue: v }))
+            }
           />
-          <FormField
+          <CurrencyField
             label="Earthwork Value (฿)"
             value={data.earthworkValue}
-            onChange={(v) => updateField("earthworkValue", v)}
-            type="number"
+            onChange={(v) => setData((prev) => ({ ...prev, earthworkValue: v }))}
           />
-          <FormField
+          <ReadOnlyField
             label="Main Earthwork Name"
-            value={data.mainEarthworkName}
-            onChange={(v) => updateField("mainEarthworkName", v)}
+            value={mainEarthwork.name}
+            hint="Auto-calculated from the Earthwork Items table (largest value)."
           />
-          <FormField
+          <ReadOnlyField
             label="Main Earthwork Value (฿)"
-            value={data.mainEarthworkValue}
-            onChange={(v) => updateField("mainEarthworkValue", v)}
-            type="number"
-          />
-          <FormField
-            label="NILA Price per Km (฿)"
-            value={data.nilaPricePerKm}
-            onChange={(v) => updateField("nilaPricePerKm", v)}
-            type="number"
-          />
-        </FormSection>
-
-        <FormSection title="Competitor Pricing">
-          <FormField
-            label="Competitor #1 Price per Km (฿)"
-            value={data.competitor1PricePerKm}
-            onChange={(v) => updateField("competitor1PricePerKm", v)}
-            type="number"
-          />
-          <FormField
-            label="Competitor #2 Price per Km (฿)"
-            value={data.competitor2PricePerKm}
-            onChange={(v) => updateField("competitor2PricePerKm", v)}
-            type="number"
+            value={
+              mainEarthwork.value > 0
+                ? mainEarthwork.value.toLocaleString("en-US")
+                : "—"
+            }
+            hint="Auto-calculated from the Earthwork Items table (largest value)."
           />
         </FormSection>
 
         <section className="rounded-xl border border-[#E5E7EB] bg-white p-6">
-          <h2 className="mb-1 text-lg font-bold text-[#0869D8]">
-            Earthwork Items
+          <h2 className="text-lg font-bold text-[#0869D8]">
+            Slide 3 — Earthwork Detail Analysis
           </h2>
-          <p className="mb-4 text-sm text-[#6B7280]">
-            Edit BoQ code, item name, and value for each row.
+          <p className="mt-1 mb-6 text-sm text-[#6B7280]">
+            Earthwork table, chart colors, and observation cards for the
+            Earthwork slide.
           </p>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#E5E7EB] bg-[#F3F4F6]">
-                  <th className="px-3 py-2 font-semibold">BoQ</th>
-                  <th className="px-3 py-2 font-semibold">Item Name</th>
-                  <th className="px-3 py-2 font-semibold">Value (฿)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.earthworkRows.map((row, i) => (
-                  <tr key={`${row.boQ}-${i}`} className="border-b border-[#F3F4F6]">
-                    <td className="px-3 py-2">
-                      <input
-                        type="text"
-                        value={row.boQ}
-                        onChange={(e) =>
-                          updateEarthworkRow(i, "boQ", e.target.value)
-                        }
-                        className="w-16 rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm"
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="text"
-                        value={row.itemName}
-                        onChange={(e) =>
-                          updateEarthworkRow(i, "itemName", e.target.value)
-                        }
-                        className="w-full rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm"
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="number"
-                        value={row.valueBaht}
-                        onChange={(e) =>
-                          updateEarthworkRow(i, "valueBaht", e.target.value)
-                        }
-                        className="w-36 rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm"
-                      />
-                    </td>
+
+          <h3 className="mb-1 text-sm font-bold text-[#2B2B2B]">
+            Earthwork Items
+          </h3>
+          <p className="mb-4 text-sm text-[#6B7280]">
+            Edit BoQ code, item name, and value for each row. Add or remove rows
+            as needed. Main earthwork is auto-calculated from the largest value.
+          </p>
+
+          <div className="mb-4 flex flex-wrap items-center gap-4">
+            <span className="text-sm font-medium text-[#2B2B2B]">
+              Chart colors:
+            </span>
+            <label className="flex items-center gap-2 text-sm text-[#2B2B2B]">
+              <input
+                type="radio"
+                name="earthworkColorMode"
+                checked={data.earthworkColorMode === "auto"}
+                onChange={() => updateEarthworkColorMode("auto")}
+              />
+              Auto-generate colors
+            </label>
+            <label className="flex items-center gap-2 text-sm text-[#2B2B2B]">
+              <input
+                type="radio"
+                name="earthworkColorMode"
+                checked={data.earthworkColorMode === "manual"}
+                onChange={() => updateEarthworkColorMode("manual")}
+              />
+              Manual hex colors
+            </label>
+          </div>
+
+          {data.earthworkRows.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-[#D1D5DB] bg-[#F9FAFB] px-4 py-8 text-center text-sm text-[#6B7280]">
+              No earthwork items yet. Click &quot;Add Item&quot; to create one.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#E5E7EB] bg-[#F3F4F6]">
+                    <th className="px-3 py-2 font-semibold">BoQ</th>
+                    <th className="px-3 py-2 font-semibold">Item Name</th>
+                    <th className="px-3 py-2 font-semibold">Value (฿)</th>
+                    {data.earthworkColorMode === "manual" && (
+                      <th className="px-3 py-2 font-semibold">Color</th>
+                    )}
+                    <th className="px-3 py-2 font-semibold" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.earthworkRows.map((row, i) => (
+                    <tr
+                      key={row.id}
+                      className="border-b border-[#F3F4F6]"
+                    >
+                      <td className="px-3 py-2">
+                        <input
+                          type="text"
+                          value={row.boQ}
+                          onChange={(e) =>
+                            updateEarthworkRow(i, "boQ", e.target.value)
+                          }
+                          className="w-20 rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm"
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <input
+                          type="text"
+                          value={row.itemName}
+                          onChange={(e) =>
+                            updateEarthworkRow(i, "itemName", e.target.value)
+                          }
+                          className="w-full min-w-[180px] rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm"
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={formatNumericInput(row.valueBaht)}
+                          onChange={(e) =>
+                            updateEarthworkRow(i, "valueBaht", e.target.value)
+                          }
+                          className="w-36 rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm"
+                        />
+                      </td>
+                      {data.earthworkColorMode === "manual" && (
+                        <td className="px-3 py-2">
+                          <input
+                            type="text"
+                            value={row.color ?? ""}
+                            placeholder="#A1734C"
+                            onChange={(e) =>
+                              updateEarthworkRow(i, "color", e.target.value)
+                            }
+                            className="w-28 rounded-lg border border-[#E5E7EB] px-2 py-1.5 text-sm"
+                          />
+                        </td>
+                      )}
+                      <td className="px-3 py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => deleteEarthworkRow(i)}
+                          className="rounded-lg border border-[#EF4B4D]/30 px-3 py-1.5 text-xs font-semibold text-[#EF4B4D] hover:bg-[#EF4B4D]/10"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={addEarthworkRow}
+            className="mt-4 rounded-lg border border-[#0869D8]/30 px-4 py-2 text-sm font-semibold text-[#0869D8] hover:bg-[#0869D8]/10"
+          >
+            Add Item
+          </button>
+
+          <div className="mt-8 border-t border-[#E5E7EB] pt-8">
+            <h3 className="mb-1 text-sm font-bold text-[#2B2B2B]">
+              Earthwork Observations
+            </h3>
+            <p className="mb-4 text-sm text-[#6B7280]">
+              Observation cards on the Earthwork slide. At least one observation
+              is required.
+            </p>
+            <div className="space-y-4">
+              {data.earthworkObservations.map((observation, i) => (
+                <div
+                  key={observation.id}
+                  className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4"
+                >
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h4 className="text-sm font-bold text-[#EF4B4D]">
+                      Observation {i + 1}
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => deleteObservation(i)}
+                      disabled={data.earthworkObservations.length <= 1}
+                      className="rounded-lg border border-[#EF4B4D]/30 px-3 py-1.5 text-xs font-semibold text-[#EF4B4D] hover:bg-[#EF4B4D]/10 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                  {data.earthworkObservations.length <= 1 && (
+                    <p className="mb-3 text-xs text-[#6B7280]">
+                      At least one observation is required.
+                    </p>
+                  )}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <FormField
+                      label="Title"
+                      value={observation.title}
+                      onChange={(v) => updateObservation(i, "title", v)}
+                    />
+                    <FormTextarea
+                      label="Body"
+                      value={observation.body}
+                      onChange={(v) => updateObservation(i, "body", v)}
+                      rows={3}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={addObservation}
+              className="mt-4 rounded-lg border border-[#0869D8]/30 px-4 py-2 text-sm font-semibold text-[#0869D8] hover:bg-[#0869D8]/10"
+            >
+              Add Observation
+            </button>
           </div>
         </section>
 
         <FormSection
-          title="Earthwork Observations"
-          description="These appear as the two key observation cards on the Earthwork slide."
-        >
-          <FormField
-            label="Observation 1 — Title"
-            value={data.observationTitle1}
-            onChange={(v) => updateField("observationTitle1", v)}
-          />
-          <FormTextarea
-            label="Observation 1 — Body"
-            value={data.observationBody1}
-            onChange={(v) => updateField("observationBody1", v)}
-            rows={3}
-          />
-          <FormField
-            label="Observation 2 — Title"
-            value={data.observationTitle2}
-            onChange={(v) => updateField("observationTitle2", v)}
-          />
-          <FormTextarea
-            label="Observation 2 — Body"
-            value={data.observationBody2}
-            onChange={(v) => updateField("observationBody2", v)}
-            rows={3}
-          />
-        </FormSection>
-
-        <FormSection
-          title="Risk Cards"
-          description="Edit the 3 risk cards on the Risk slide. Use a new line in Problem for bullet points."
+          title="Slide 4 — Risk Analysis"
+          description="Add 1 to 4 risk cards for the Risk slide. Use a new line in Problem for bullet points."
           fullWidth
         >
           {data.riskCards.map((card, i) => (
             <div
-              key={i}
+              key={card.id}
               className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4"
             >
-              <h3 className="mb-3 text-sm font-bold text-[#EF4B4D]">
-                Risk Card {i + 1}
-              </h3>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h3 className="text-sm font-bold text-[#EF4B4D]">
+                  Risk Card {i + 1}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => deleteRiskCard(i)}
+                  disabled={data.riskCards.length <= 1}
+                  className="rounded-lg border border-[#EF4B4D]/30 px-3 py-1.5 text-xs font-semibold text-[#EF4B4D] hover:bg-[#EF4B4D]/10 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Delete
+                </button>
+              </div>
+              {data.riskCards.length <= 1 && (
+                <p className="mb-3 text-xs text-[#6B7280]">
+                  At least one risk card is required.
+                </p>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField
                   label="Title"
@@ -470,9 +859,29 @@ function NewReportForm() {
                   onChange={(v) => updateRiskCard(i, "title", v)}
                 />
                 <FormField
-                  label="Impact / Result"
-                  value={card.impact}
-                  onChange={(v) => updateRiskCard(i, "impact", v)}
+                  label="Impact Line 1"
+                  value={card.impactLine1}
+                  onChange={(v) => updateRiskCard(i, "impactLine1", v)}
+                />
+                <FormField
+                  label="Impact Highlight"
+                  value={card.impactHighlight || card.impact || ""}
+                  onChange={(v) =>
+                    setData((prev) => {
+                      const cards = [...prev.riskCards];
+                      cards[i] = {
+                        ...cards[i],
+                        impactHighlight: v,
+                        impact: v,
+                      };
+                      return { ...prev, riskCards: cards };
+                    })
+                  }
+                />
+                <FormField
+                  label="Impact Line 3"
+                  value={card.impactLine3}
+                  onChange={(v) => updateRiskCard(i, "impactLine3", v)}
                 />
                 <FormTextarea
                   label="Problem"
@@ -490,109 +899,285 @@ function NewReportForm() {
               </div>
             </div>
           ))}
+          {data.riskCards.length >= MAX_RISK_CARDS && (
+            <p className="text-xs text-[#6B7280]">
+              Maximum of {MAX_RISK_CARDS} risk cards reached.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={addRiskCard}
+            disabled={data.riskCards.length >= MAX_RISK_CARDS}
+            className="rounded-lg border border-[#0869D8]/30 px-4 py-2 text-sm font-semibold text-[#0869D8] hover:bg-[#0869D8]/10 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Add Risk Card
+          </button>
         </FormSection>
 
         <FormSection
-          title="Deliverables — Included"
-          description="Items included in the standard package."
+          title="Slide 5 — Deliverables"
+          description="Included deliverables and optional add-ons for the Deliverables slide."
           fullWidth
         >
-          {data.includedDeliverables.map((item, i) => (
-            <div
-              key={i}
-              className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4"
-            >
-              <h3 className="mb-3 text-sm font-bold text-[#0869D8]">
-                Included Item {i + 1}
-              </h3>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField
-                  label="Title"
-                  value={item.title}
-                  onChange={(v) =>
-                    updateDeliverable("includedDeliverables", i, "title", v)
-                  }
-                />
-                <FormField
-                  label="Subtitle"
-                  value={item.subtitle}
-                  onChange={(v) =>
-                    updateDeliverable("includedDeliverables", i, "subtitle", v)
-                  }
-                />
-                <FormTextarea
-                  label="Description"
-                  value={item.description}
-                  onChange={(v) =>
-                    updateDeliverable("includedDeliverables", i, "description", v)
-                  }
-                  rows={2}
-                />
-                <ImageUploadField
-                  label="Preview Image (optional)"
-                  value={item.previewImageUrl}
-                  onChange={(url) =>
-                    updateDeliverable(
-                      "includedDeliverables",
-                      i,
-                      "previewImageUrl",
-                      url,
-                    )
-                  }
-                  previewClassName="h-24 w-full"
-                />
-              </div>
+          <div>
+            <h3 className="mb-1 text-sm font-bold text-[#0869D8]">
+              Included Deliverables
+            </h3>
+            <p className="mb-4 text-sm text-[#6B7280]">
+              Items included in the standard package.
+            </p>
+            <div className="space-y-4">
+              {data.includedDeliverables.map((item, i) => (
+                <div
+                  key={item.id}
+                  className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4"
+                >
+                  <h4 className="mb-3 text-sm font-bold text-[#0869D8]">
+                    Included Item {i + 1}
+                  </h4>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <FormField
+                      label="Title"
+                      value={item.title}
+                      onChange={(v) =>
+                        updateDeliverable("includedDeliverables", i, "title", v)
+                      }
+                    />
+                    <FormTextarea
+                      label="Description"
+                      value={item.description}
+                      onChange={(v) =>
+                        updateDeliverable(
+                          "includedDeliverables",
+                          i,
+                          "description",
+                          v,
+                        )
+                      }
+                      rows={2}
+                    />
+                    <ImageUploadField
+                      label="Preview Image (optional)"
+                      value={item.previewImageUrl}
+                      onChange={(url) =>
+                        updateDeliverable(
+                          "includedDeliverables",
+                          i,
+                          "previewImageUrl",
+                          url,
+                        )
+                      }
+                      previewClassName="h-24 w-full"
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
+
+          <div className="border-t border-[#E5E7EB] pt-8">
+            <h3 className="mb-1 text-sm font-bold text-[#008542]">
+              Optional Add-ons
+            </h3>
+            <p className="mb-4 text-sm text-[#6B7280]">
+              Free optional items shown on the right side of the Deliverables
+              slide.
+            </p>
+            <div className="space-y-4">
+              {data.optionalAddOns.map((item, i) => (
+                <div
+                  key={item.id}
+                  className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4"
+                >
+                  <h4 className="mb-3 text-sm font-bold text-[#008542]">
+                    Optional Item {i + 1}
+                  </h4>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <FormField
+                      label="Title"
+                      value={item.title}
+                      onChange={(v) =>
+                        updateDeliverable("optionalAddOns", i, "title", v)
+                      }
+                    />
+                    <FormTextarea
+                      label="Description"
+                      value={item.description}
+                      onChange={(v) =>
+                        updateDeliverable(
+                          "optionalAddOns",
+                          i,
+                          "description",
+                          v,
+                        )
+                      }
+                      rows={2}
+                    />
+                    <ImageUploadField
+                      label="Preview Image (optional)"
+                      value={item.previewImageUrl}
+                      onChange={(url) =>
+                        updateDeliverable(
+                          "optionalAddOns",
+                          i,
+                          "previewImageUrl",
+                          url,
+                        )
+                      }
+                      previewClassName="h-24 w-full"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </FormSection>
 
         <FormSection
-          title="Deliverables — Optional Add-ons"
-          description="Free optional items shown on the right side of the Deliverables slide."
+          title="Slide 6 — Competitor / Feature Comparison"
+          description="Per-km pricing and feature comparison table for Slide 6."
           fullWidth
         >
-          {data.optionalAddOns.map((item, i) => (
-            <div
-              key={i}
-              className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4"
-            >
-              <h3 className="mb-3 text-sm font-bold text-[#008542]">
-                Optional Item {i + 1}
-              </h3>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField
-                  label="Title"
-                  value={item.title}
-                  onChange={(v) =>
-                    updateDeliverable("optionalAddOns", i, "title", v)
-                  }
-                />
-                <FormField
-                  label="Subtitle"
-                  value={item.subtitle}
-                  onChange={(v) =>
-                    updateDeliverable("optionalAddOns", i, "subtitle", v)
-                  }
-                />
-                <FormTextarea
-                  label="Description"
-                  value={item.description}
-                  onChange={(v) =>
-                    updateDeliverable("optionalAddOns", i, "description", v)
-                  }
-                  rows={2}
-                />
-                <ImageUploadField
-                  label="Preview Image (optional)"
-                  value={item.previewImageUrl}
-                  onChange={(url) =>
-                    updateDeliverable("optionalAddOns", i, "previewImageUrl", url)
-                  }
-                  previewClassName="h-24 w-full"
-                />
-              </div>
+          <div>
+            <h3 className="mb-1 text-sm font-bold text-[#2B2B2B]">Pricing</h3>
+            <p className="mb-4 text-sm text-[#6B7280]">
+              Price per km values drive the pricing cards on the comparison
+              slide.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <CurrencyField
+                label="NILA Price per Km (฿)"
+                value={data.nilaPricePerKm}
+                onChange={(v) =>
+                  setData((prev) => ({ ...prev, nilaPricePerKm: v }))
+                }
+              />
+              <CurrencyField
+                label="Competitor #1 Price per Km (฿)"
+                value={data.competitor1PricePerKm}
+                onChange={(v) =>
+                  setData((prev) => ({ ...prev, competitor1PricePerKm: v }))
+                }
+              />
+              <CurrencyField
+                label="Competitor #2 Price per Km (฿)"
+                value={data.competitor2PricePerKm}
+                onChange={(v) =>
+                  setData((prev) => ({ ...prev, competitor2PricePerKm: v }))
+                }
+              />
             </div>
-          ))}
+          </div>
+
+          <div className="border-t border-[#E5E7EB] pt-8">
+            <h3 className="mb-1 text-sm font-bold text-[#2B2B2B]">
+              Comparison Table
+            </h3>
+            <p className="mb-4 text-sm text-[#6B7280]">
+              Toggle checkmarks for NILA and each competitor. Missing competitor
+              checkmarks show red cells on the slide.
+            </p>
+          <div className="overflow-x-auto rounded-lg border border-[#E5E7EB]">
+            <table className="w-full min-w-[640px] border-collapse text-sm">
+              <thead>
+                <tr className="bg-[#F9FAFB] text-left text-xs font-semibold uppercase tracking-wide text-[#6B7280]">
+                  <th className="px-3 py-2">Feature / Deliverable</th>
+                  <th className="px-3 py-2 text-center">NILA</th>
+                  <th className="px-3 py-2 text-center">Competitor #1</th>
+                  <th className="px-3 py-2 text-center">Competitor #2</th>
+                  <th className="px-3 py-2 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.comparisonFeatures.map((feature, i) => (
+                  <tr key={feature.id} className="border-t border-[#E5E7EB]">
+                    <td className="px-3 py-2">
+                      <input
+                        type="text"
+                        value={feature.featureName}
+                        onChange={(e) =>
+                          updateComparisonFeature(
+                            i,
+                            "featureName",
+                            e.target.value,
+                          )
+                        }
+                        className={inputClassName}
+                        placeholder="Feature name"
+                      />
+                    </td>
+                    <td className="px-3 py-2 text-center">
+                      <label className="inline-flex cursor-pointer items-center justify-center">
+                        <input
+                          type="checkbox"
+                          checked={feature.nila}
+                          onChange={(e) =>
+                            updateComparisonFeature(i, "nila", e.target.checked)
+                          }
+                          className="h-4 w-4 rounded border-[#D1D5DB] text-[#0869D8] focus:ring-[#0869D8]"
+                        />
+                      </label>
+                    </td>
+                    <td className="px-3 py-2 text-center">
+                      <label className="inline-flex cursor-pointer items-center justify-center">
+                        <input
+                          type="checkbox"
+                          checked={feature.competitor1}
+                          onChange={(e) =>
+                            updateComparisonFeature(
+                              i,
+                              "competitor1",
+                              e.target.checked,
+                            )
+                          }
+                          className="h-4 w-4 rounded border-[#D1D5DB] text-[#0869D8] focus:ring-[#0869D8]"
+                        />
+                      </label>
+                    </td>
+                    <td className="px-3 py-2 text-center">
+                      <label className="inline-flex cursor-pointer items-center justify-center">
+                        <input
+                          type="checkbox"
+                          checked={feature.competitor2}
+                          onChange={(e) =>
+                            updateComparisonFeature(
+                              i,
+                              "competitor2",
+                              e.target.checked,
+                            )
+                          }
+                          className="h-4 w-4 rounded border-[#D1D5DB] text-[#0869D8] focus:ring-[#0869D8]"
+                        />
+                      </label>
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <button
+                        type="button"
+                        onClick={() => deleteComparisonFeature(i)}
+                        disabled={data.comparisonFeatures.length <= 1}
+                        className="rounded-lg border border-[#EF4B4D]/30 px-3 py-1.5 text-xs font-semibold text-[#EF4B4D] hover:bg-[#EF4B4D]/10 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {data.comparisonFeatures.length <= 1 && (
+            <p className="mt-3 text-xs text-[#6B7280]">
+              At least one feature row is required.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={addComparisonFeature}
+            className="mt-4 rounded-lg border border-[#0869D8]/30 px-4 py-2 text-sm font-semibold text-[#0869D8] hover:bg-[#0869D8]/10"
+          >
+            Add Feature Row
+          </button>
+          </div>
         </FormSection>
 
         {saveError && (
@@ -601,13 +1186,28 @@ function NewReportForm() {
           </div>
         )}
 
-        <div className="no-print flex gap-4 pb-10">
+        {draftSaved && (
+          <div className="rounded-lg border border-[#008542]/30 bg-[#008542]/10 px-4 py-3 text-sm text-[#008542]">
+            Draft saved.
+          </div>
+        )}
+
+        <div className="no-print flex flex-wrap gap-4 pb-10">
+          <button
+            type="button"
+            onClick={handleSaveDraft}
+            disabled={saving}
+            className="rounded-xl border border-[#0869D8]/30 bg-white px-8 py-3 text-sm font-semibold text-[#0869D8] transition-colors hover:bg-[#0869D8]/10 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {saving ? "Saving…" : "Save Draft"}
+          </button>
           <button
             type="button"
             onClick={handlePreview}
-            className="rounded-xl bg-[#0869D8] px-8 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#0557B8]"
+            disabled={saving}
+            className="rounded-xl bg-[#0869D8] px-8 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#0557B8] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Preview Report
+            {saving ? "Saving…" : "Preview Report"}
           </button>
           <Link
             href="/dashboard"

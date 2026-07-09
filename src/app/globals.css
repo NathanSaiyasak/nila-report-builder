@@ -35,10 +35,9 @@ body {
   }
 }
 
-/* Print styles — one full landscape page per slide, independent of preview scale */
+/* Minimal print fallback — primary export uses client-side PDF generation */
 @media print {
   @page {
-    size: landscape;
     margin: 0;
   }
 
@@ -46,11 +45,9 @@ body {
   body {
     margin: 0 !important;
     padding: 0 !important;
-    width: 100%;
-    height: auto;
     background: white !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .no-print {
@@ -61,54 +58,5 @@ body {
     margin: 0 !important;
     padding: 0 !important;
     max-width: none !important;
-    width: 100% !important;
-  }
-
-  #report-slides {
-    display: block;
-    gap: 0;
-    margin: 0;
-    padding: 0;
-  }
-
-  .report-slide-wrapper {
-    max-width: none !important;
-    margin: 0 !important;
-    width: 100vw !important;
-    height: 100vh !important;
-    page-break-after: always;
-    page-break-inside: avoid;
-    break-after: page;
-    break-inside: avoid;
-    overflow: hidden;
-  }
-
-  .report-slide-wrapper:last-child {
-    page-break-after: auto;
-    break-after: auto;
-  }
-
-  .report-slide-scaler {
-    position: relative !important;
-    width: 100vw !important;
-    height: 100vh !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    overflow: hidden !important;
-  }
-
-  .report-slide-canvas {
-    position: absolute !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 1920px !important;
-    height: 1080px !important;
-    transform: scale(
-      min(
-        calc(100vw / var(--slide-width)),
-        calc(100vh / var(--slide-height))
-      )
-    ) !important;
-    transform-origin: top left !important;
   }
 }

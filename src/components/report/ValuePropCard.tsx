@@ -12,7 +12,7 @@ interface ValuePropCardProps {
 }
 
 const valueColors = {
-  brown: "text-[#7C522C]",
+  brown: "text-[#A1734C]",
   blue: "text-[#0869D8]",
   green: "text-[#008542]",
 };
@@ -28,7 +28,7 @@ export function ValuePropCard({
   iconSrc,
 }: ValuePropCardProps) {
   return (
-    <div className="flex flex-1 flex-col rounded-[16px] border border-black/30 bg-white p-[24px] shadow-sm">
+    <div className="flex flex-1 flex-col rounded-[16px] border border-black/30 bg-[#F2F2F2] p-[24px]">
       {iconSrc && (
         <div className="mb-[28px]">
           <Image
