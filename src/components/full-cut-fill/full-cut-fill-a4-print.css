@@ -1,0 +1,91 @@
+/**
+ * Full Cut & Fill A4 native print stylesheet (Checkpoint 2J).
+ *
+ * Imported only by the FCF A4 preview tree so `@page { size: A4 }` does not
+ * affect Pre-Analysis Browser Print. Screen preview scaling, gaps, shadows,
+ * and the hidden measurement tree are neutralized here; pagination membership
+ * remains owned by the measured layout.
+ */
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print,
+  [data-fcf-no-print] {
+    display: none !important;
+  }
+
+  /* Defense in depth: measurement copies must never enter print output. */
+  [data-fcf-measure-root] {
+    display: none !important;
+  }
+
+  [data-fcf-a4-preview] {
+    min-height: 0 !important;
+    background: #ffffff !important;
+  }
+
+  [data-fcf-print-root] {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Screen scaler wrappers: collapse to the physical page box. */
+  [data-fcf-print-root] .fcf-a4-scaler {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    width: 210mm !important;
+  }
+
+  [data-fcf-print-root] .fcf-a4-scaler-frame {
+    position: static !important;
+    height: auto !important;
+    width: 210mm !important;
+  }
+
+  /*
+   * Print only the visible planned pages under the printable root.
+   * Do not select [data-a4-page] globally (measurement probes also use it).
+   */
+  [data-fcf-print-root] [data-a4-page] {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    transform: none !important;
+    transform-origin: top left !important;
+    box-shadow: none !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    max-width: 210mm !important;
+    max-height: 297mm !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  /* Final planned page must not force a trailing blank sheet. */
+  [data-fcf-print-root] .fcf-a4-scaler:last-child [data-a4-page] {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+}

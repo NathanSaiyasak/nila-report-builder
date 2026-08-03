@@ -22,15 +22,26 @@ create policy "Users can read own admin row"
 -- ---------------------------------------------------------------------------
 -- Reports
 -- ---------------------------------------------------------------------------
+-- report_type (persisted values; unconstrained text — no CHECK):
+--   'cut-fill'       → Cut & Fill Pre-Analysis (6-slide). App normalizes to "pre_analysis".
+--   'full_cut_fill'  → Full Cut & Fill (A4). App uses "full_cut_fill".
+-- Do NOT persist "pre_analysis"; that name is application-facing only.
 create table if not exists public.reports (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
   report_type text not null default 'cut-fill',
-  status text not null default 'draft' check (status in ('draft', 'final')),
+  status text not null default 'draft' check (status in ('draft', 'ready', 'exported', 'needs_review', 'final')),
   data jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.reports
+  drop constraint if exists reports_status_check;
+
+alter table public.reports
+  add constraint reports_status_check
+  check (status in ('draft', 'ready', 'exported', 'needs_review', 'final'));
 
 create index if not exists reports_user_id_updated_at_idx
   on public.reports (user_id, updated_at desc);

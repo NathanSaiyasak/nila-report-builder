@@ -277,11 +277,6 @@ function mergeDeliverableItems(
   }));
 }
 
-function mergeArray<T>(stored: T[] | undefined, defaults: T[]): T[] {
-  if (!stored || stored.length !== defaults.length) return defaults;
-  return stored.map((item, i) => ({ ...defaults[i], ...item }));
-}
-
 function migrateRiskCard(
   stored: Partial<RiskCardData>,
   fallback: RiskCardData,

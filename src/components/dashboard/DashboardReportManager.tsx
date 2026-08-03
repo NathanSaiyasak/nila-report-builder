@@ -2,46 +2,157 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import {
   createReport,
   deleteReport,
   duplicateReport,
   formatReportDate,
   getAllReports,
-  signOut,
+  isFullCutFillReport,
+  isPreAnalysisReport,
+  type NormalizedReportType,
+  type ReportStatus,
   type SavedReport,
 } from "@/lib/report-service";
+import {
+  getReportEditPath,
+  getReportPreviewPath,
+  getReportTypeLabel,
+} from "@/lib/report-routes";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
-function CreateReportButton() {
-  const router = useRouter();
-  const [creating, setCreating] = useState(false);
+const reportActionButtonStyle: CSSProperties = {
+  fontFamily: "inherit",
+  fontSize: 13,
+  fontWeight: 700,
+  lineHeight: 1.1,
+};
 
-  async function handleCreate() {
-    if (creating) return;
-    setCreating(true);
+const reportStatusCopy: Record<
+  ReportStatus,
+  { label: string; className: string }
+> = {
+  draft: {
+    label: "Draft",
+    className: "bg-[#FEF3C7] text-[#92400E]",
+  },
+  ready: {
+    label: "Ready for review",
+    className: "bg-[#ECFDF5] text-[#047857]",
+  },
+  exported: {
+    label: "Exported",
+    className: "bg-[#EEF4FB] text-[#1B4F8A]",
+  },
+  needs_review: {
+    label: "Needs review",
+    className: "bg-[#FFF7ED] text-[#C2410C]",
+  },
+};
+
+function getReportCardCopy(report: SavedReport): {
+  title: string;
+  subtitle: string;
+  detail: string;
+} {
+  if (isPreAnalysisReport(report)) {
+    return {
+      title: report.data.reportTitle || "Untitled Report",
+      subtitle: `${report.data.highwayNumber} — ${report.data.routeName}`,
+      detail: report.data.contractorName,
+    };
+  }
+
+  const project = report.data.facts.project;
+  const highway = project.highwayNumber.trim();
+  const route = project.routeName.trim();
+  return {
+    title: project.reportTitle.trim() || "Untitled Full Cut & Fill Report",
+    subtitle:
+      [highway, route].filter(Boolean).join(" — ") || "Full Cut & Fill",
+    detail: project.preparedBy.trim(),
+  };
+}
+
+function CreateReportActions() {
+  const router = useRouter();
+  const [creatingType, setCreatingType] = useState<NormalizedReportType | null>(
+    null,
+  );
+
+  async function handleCreate(type: NormalizedReportType) {
+    if (creatingType) return;
+    setCreatingType(type);
     try {
-      const report = await createReport();
-      router.push(`/reports/new?id=${report.id}`);
+      const report = await createReport(type);
+      router.push(getReportEditPath(report));
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Could not create report.";
       alert(message);
     } finally {
-      setCreating(false);
+      setCreatingType(null);
     }
   }
 
+  const busy = creatingType !== null;
+
   return (
-    <button
-      type="button"
-      onClick={handleCreate}
-      disabled={creating}
-      className="inline-flex items-center gap-2 rounded-xl bg-[#0869D8] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#0557B8] disabled:cursor-not-allowed disabled:opacity-60"
-    >
-      {creating ? "Creating…" : "+ Create New Cut & Fill Report"}
-    </button>
+    <div id="create-report" className="grid gap-3 md:grid-cols-2">
+      <button
+        type="button"
+        onClick={() => void handleCreate("pre_analysis")}
+        disabled={busy}
+        className="group flex min-h-[128px] items-center gap-5 rounded-xl border border-[#D5E6F5] bg-white p-5 text-left transition hover:border-[#7FB5DF] hover:bg-[#F8FBFF] disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <span className="flex h-[72px] w-[112px] shrink-0 items-center justify-center rounded-lg bg-[#EEF4FB]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/dashboard-pre-analysis.svg"
+            alt=""
+            className="h-[55px] w-[112px] object-contain"
+          />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-bold text-[#172033]">
+            {creatingType === "pre_analysis"
+              ? "Creating…"
+              : "Cut & Fill Pre-Analysis"}
+          </span>
+          <span className="mt-1 block text-sm text-[#64748B]">
+            Fixed six-slide project assessment
+          </span>
+        </span>
+        <span className="text-lg text-[#2A6BB5] transition group-hover:translate-x-1">→</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => void handleCreate("full_cut_fill")}
+        disabled={busy}
+        className="group flex min-h-[128px] items-center gap-5 rounded-xl border border-[#1B4F8A] bg-[#0D2E52] p-5 text-left transition hover:bg-[#153C6A] disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <span className="flex h-[72px] w-[112px] shrink-0 items-center justify-center rounded-lg bg-white">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/dashboard-full-cut-fill.svg"
+            alt=""
+            className="h-[55px] w-[81px] object-contain"
+          />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-bold text-white">
+            {creatingType === "full_cut_fill"
+              ? "Creating…"
+              : "Full Cut & Fill Report"}
+          </span>
+          <span className="mt-1 block text-sm text-[#ABCDEB]">
+            Detailed measured technical report
+          </span>
+        </span>
+        <span className="text-lg text-[#7FB5DF] transition group-hover:translate-x-1">→</span>
+      </button>
+    </div>
   );
 }
 
@@ -53,7 +164,11 @@ function ReportCard({
   onRefresh: () => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const { data } = report;
+  const card = getReportCardCopy(report);
+  const typeLabel = getReportTypeLabel(report);
+  const editHref = getReportEditPath(report);
+  const previewHref = getReportPreviewPath(report);
+  const statusCopy = reportStatusCopy[report.status];
 
   async function handleDuplicate() {
     if (busy) return;
@@ -76,7 +191,7 @@ function ReportCard({
 
   async function handleDelete() {
     const confirmed = window.confirm(
-      `Delete "${data.reportTitle}"?\n\nThis cannot be undone.`,
+      `Delete "${card.title}"?\n\nThis cannot be undone.`,
     );
     if (!confirmed) return;
 
@@ -99,35 +214,50 @@ function ReportCard({
   }
 
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="text-base font-bold text-[#2B2B2B] line-clamp-2">
-          {data.reportTitle || "Untitled Report"}
-        </h3>
-        {report.status === "draft" && (
-          <span className="shrink-0 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-xs font-semibold text-[#92400E]">
-            Draft
+    <article className="rounded-xl border border-[#D9E3EF] bg-white p-5 transition hover:border-[#ABCDEB]">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="line-clamp-2 text-lg font-bold leading-tight text-[#172033]">
+            {card.title}
+          </h3>
+          <p className="mt-3 line-clamp-2 text-sm font-medium text-[#2A6BB5]">
+            {card.subtitle}
+          </p>
+          <p className="mt-1 text-sm text-[#64748B]">{card.detail || "—"}</p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+              isFullCutFillReport(report)
+                ? "bg-[#EEF4FB] text-[#1B4F8A]"
+                : "bg-[#F1F5F9] text-[#475569]"
+            }`}
+          >
+            {typeLabel}
           </span>
-        )}
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${statusCopy.className}`}
+          >
+            {statusCopy.label}
+          </span>
+        </div>
       </div>
-      <p className="mt-1 text-sm text-[#0869D8]">
-        {data.highwayNumber} — {data.routeName}
-      </p>
-      <p className="mt-1 text-sm text-[#6B7280]">{data.contractorName}</p>
-      <p className="mt-2 text-xs text-[#9CA3AF]">
+      <p className="mt-4 border-t border-[#E8EEF5] pt-3 text-xs text-[#94A3B8]">
         Updated {formatReportDate(report.updatedAt)}
       </p>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Link
-          href={`/reports/new?id=${report.id}`}
-          className="rounded-lg bg-[#0869D8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0557B8]"
+          href={editHref}
+          className="inline-flex h-8 min-w-[52px] items-center justify-center rounded-lg bg-[#1B4F8A] px-2.5 text-center text-white hover:bg-[#153C6A]"
+          style={reportActionButtonStyle}
         >
           Edit
         </Link>
         <Link
-          href={`/reports/preview?id=${report.id}`}
-          className="rounded-lg border border-[#E5E7EB] px-3 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#F3F4F6]"
+          href={previewHref}
+          className="inline-flex h-8 min-w-[70px] items-center justify-center rounded-lg border border-[#CBD5E1] px-2.5 text-center text-[#334155] hover:bg-[#F8FAFC]"
+          style={reportActionButtonStyle}
         >
           Preview
         </Link>
@@ -135,7 +265,8 @@ function ReportCard({
           type="button"
           onClick={handleDuplicate}
           disabled={busy}
-          className="rounded-lg border border-[#E5E7EB] px-3 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#F3F4F6] disabled:opacity-50"
+          className="inline-flex h-8 min-w-[94px] items-center justify-center rounded-lg border border-[#E5E7EB] px-2.5 text-[#2B2B2B] hover:bg-[#F3F4F6] disabled:opacity-50"
+          style={reportActionButtonStyle}
         >
           Duplicate
         </button>
@@ -143,21 +274,24 @@ function ReportCard({
           type="button"
           onClick={handleDelete}
           disabled={busy}
-          className="rounded-lg border border-[#EF4B4D]/30 px-3 py-1.5 text-xs font-semibold text-[#EF4B4D] hover:bg-[#EF4B4D]/10 disabled:opacity-50"
+          className="inline-flex h-8 min-w-[72px] items-center justify-center rounded-lg border border-[#EF4B4D]/30 px-2.5 text-[#EF4B4D] hover:bg-[#EF4B4D]/10 disabled:opacity-50"
+          style={reportActionButtonStyle}
         >
           Delete
         </button>
       </div>
-    </div>
+    </article>
   );
 }
 
 export function DashboardReportManager() {
-  const router = useRouter();
   const [reports, setReports] = useState<SavedReport[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
-  const [signingOut, setSigningOut] = useState(false);
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState<"all" | NormalizedReportType>(
+    "all",
+  );
   const supabaseEnabled = isSupabaseConfigured();
 
   const refresh = useCallback(async () => {
@@ -176,43 +310,151 @@ export function DashboardReportManager() {
   }, []);
 
   useEffect(() => {
-    void refresh();
+    const bootstrap = Promise.resolve().then(refresh);
+    void bootstrap;
   }, [refresh]);
 
-  async function handleSignOut() {
-    if (signingOut) return;
-    setSigningOut(true);
-    try {
-      await signOut();
-      router.push("/login");
-      router.refresh();
-    } finally {
-      setSigningOut(false);
-    }
+  if (!loaded) {
+    return (
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">
+        Loading reports...
+      </div>
+    );
   }
 
-  if (!loaded) {
-    return <p className="text-sm text-[#6B7280]">Loading reports...</p>;
-  }
+  const filteredReports = reports.filter((report) => {
+    const typeMatches =
+      typeFilter === "all" ||
+      (typeFilter === "full_cut_fill"
+        ? isFullCutFillReport(report)
+        : isPreAnalysisReport(report));
+    if (!typeMatches) return false;
+    const card = getReportCardCopy(report);
+    const haystack = `${card.title} ${card.subtitle} ${card.detail}`.toLowerCase();
+    return haystack.includes(search.trim().toLowerCase());
+  });
+  const fullCount = reports.filter(isFullCutFillReport).length;
+  const draftCount = reports.filter((report) => report.status === "draft").length;
+  const readyCount = reports.filter(
+    (report) => report.status === "ready" || report.status === "exported",
+  ).length;
+  const reportGroups: Array<{
+    key: string;
+    title: string;
+    description: string;
+    reports: SavedReport[];
+  }> = [
+    {
+      key: "draft",
+      title: "Draft",
+      description: "Reports still being written or assembled.",
+      reports: filteredReports.filter((report) => report.status === "draft"),
+    },
+    {
+      key: "review",
+      title: "Ready for review",
+      description: "Reports ready to check before export, including items needing review.",
+      reports: filteredReports.filter(
+        (report) =>
+          report.status === "ready" || report.status === "needs_review",
+      ),
+    },
+    {
+      key: "history",
+      title: "History",
+      description: "Reports that have already been exported.",
+      reports: filteredReports.filter((report) => report.status === "exported"),
+    },
+  ];
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <CreateReportButton />
-        {supabaseEnabled && (
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={signingOut}
-            className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-2.5 text-sm font-semibold text-[#2B2B2B] hover:bg-[#F3F4F6] disabled:opacity-50"
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          ["รายงานทั้งหมด", String(reports.length), "All saved reports", "#1B4F8A", "#EEF4FB"],
+          ["Full Cut & Fill", String(fullCount), "Measured A4 reports", "#1D5630", "#EDFAF3"],
+          ["พร้อมใช้งาน", String(readyCount), "Ready or exported", "#047857", "#ECFDF5"],
+          ["ฉบับร่าง", String(draftCount), "Reports in progress", "#B45309", "#FFFBEB"],
+          ["Storage", supabaseEnabled ? "Cloud" : "Local", supabaseEnabled ? "Synced to account" : "This browser only", "#475569", "#F1F5F9"],
+        ].map(([label, value, detail, color, background]) => (
+          <div
+            key={label}
+            className="rounded-xl border border-[#D9E3EF] bg-white p-4"
           >
-            {signingOut ? "Signing out…" : "Sign Out"}
-          </button>
-        )}
+            <div
+              className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg text-sm font-black"
+              style={{ color, background }}
+            >
+              {label === "รายงานทั้งหมด" ? "▤" : label === "พร้อมใช้งาน" ? "✓" : label === "ฉบับร่าง" ? "◷" : "◆"}
+            </div>
+            <p className="text-xl font-extrabold tabular-nums" style={{ color }}>
+              {value}
+            </p>
+            <p className="mt-0.5 text-xs font-semibold text-[#334155]">{label}</p>
+            <p className="mt-1 text-[11px] text-[#94A3B8]">{detail}</p>
+          </div>
+        ))}
       </div>
 
-      <div className="mt-8">
-        <h3 className="mb-4 text-lg font-bold text-[#2B2B2B]">Saved Reports</h3>
+      <section className="mt-8 rounded-xl border border-[#D9E3EF] bg-white p-5">
+        <div className="mb-4">
+          <p className="text-xs font-bold uppercase tracking-normal text-[#2A6BB5]">
+            Start a report
+          </p>
+          <h2 className="mt-1 text-base font-bold text-[#172033]">
+            เลือกรูปแบบรายงาน
+          </h2>
+        </div>
+        <CreateReportActions />
+      </section>
+
+      <section className="mt-9 border-t border-[#D4DEE9] pt-7">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-extrabold text-[#172033]">Saved Reports</h2>
+            <p className="mt-1 text-xs text-[#64748B]">
+              {filteredReports.length} of {reports.length} reports shown
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search reports..."
+              className="h-10 w-52 rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm outline-none focus:border-[#2A6BB5] focus:ring-2 focus:ring-[#D5E6F5]"
+            />
+            <div className="relative">
+              <select
+                value={typeFilter}
+                onChange={(event) =>
+                  setTypeFilter(event.target.value as "all" | NormalizedReportType)
+                }
+                className="h-10 appearance-none rounded-lg border border-[#CBD5E1] bg-white pl-3 pr-12 text-sm text-[#475569] outline-none focus:border-[#2A6BB5]"
+              >
+                <option value="all">All types</option>
+                <option value="full_cut_fill">Full Cut & Fill</option>
+                <option value="pre_analysis">Pre-Analysis</option>
+              </select>
+              <span className="pointer-events-none absolute right-4 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center text-[#64748B]">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  className="h-4 w-4"
+                  fill="none"
+                >
+                  <path
+                    d="M4 6L8 10L12 6"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+            </div>
+          </div>
+        </div>
 
         {loadError && (
           <div className="mb-4 rounded-lg border border-[#EF4B4D]/30 bg-[#EF4B4D]/10 px-4 py-3 text-sm text-[#EF4B4D]">
@@ -220,18 +462,50 @@ export function DashboardReportManager() {
           </div>
         )}
 
-        {reports.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-white p-8 text-center">
-            <p className="text-sm text-[#6B7280]">
-              No saved reports yet. Click the button above to create your first
-              report.
+        {filteredReports.length === 0 ? (
+          <div className="mt-4 rounded-xl border border-dashed border-[#CBD5E1] bg-white p-12 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#F1F5F9] text-xl text-[#94A3B8]">
+              ▤
+            </div>
+            <p className="mt-4 text-sm font-bold text-[#334155]">
+              {reports.length === 0 ? "No saved reports yet" : "No matching reports"}
+            </p>
+            <p className="mt-1 text-xs text-[#64748B]">
+              {reports.length === 0
+                ? "Choose a report type above to create the first draft."
+                : "Try a different search term or report type."}
             </p>
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {reports.map((report) => (
-              <ReportCard key={report.id} report={report} onRefresh={refresh} />
-            ))}
+          <div className="mt-5 space-y-7">
+            {reportGroups
+              .filter((group) => group.reports.length > 0)
+              .map((group) => (
+                <div key={group.key}>
+                  <div className="mb-3 flex flex-wrap items-end justify-between gap-2 border-b border-[#D9E3EF] pb-2">
+                    <div>
+                      <h3 className="text-base font-bold text-[#172033]">
+                        {group.title}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#64748B]">
+                        {group.description}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-[#64748B] ring-1 ring-[#D9E3EF]">
+                      {group.reports.length}
+                    </span>
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {group.reports.map((report) => (
+                      <ReportCard
+                        key={report.id}
+                        report={report}
+                        onRefresh={refresh}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))}
           </div>
         )}
 
@@ -240,7 +514,7 @@ export function DashboardReportManager() {
             ? "Reports are saved to your account and available on any device where you sign in."
             : "Supabase is not configured — reports are saved in this browser only."}
         </p>
-      </div>
+      </section>
     </div>
   );
 }

@@ -1,5 +1,37 @@
 # NILA Report Builder — Implementation Plan
 
+## Full Cut & Fill Report — Complete System
+
+- [x] Two report types share dashboard CRUD and persistence
+- [x] Typed facts, ordered sections, and flat ordered components
+- [x] CSV station import with mapping, validation, preview, append/replace
+- [x] Measured A4 portrait preview and browser print/PDF support
+- [x] Default seven-section report template for newly created reports
+- [x] Positive net-volume magnitude with Cut/Fill classification
+- [x] Editable truck type/capacity and truck-trip table using `ceil(volume / capacity)`
+- [x] ESLint, TypeScript, and production-build stabilization
+- [x] Station interval cut/fill inputs with cumulative cut/fill/net automation
+- [x] Method and BOQ difference/variance population
+- [x] Ranked top-five intervals and segmented cut/fill timeline
+- [x] Generic sortable data table and independent KPI cards/groups
+- [x] Process-flow diagram, image pairs, and deliverable thumbnails
+- [x] Markdown rich free-text blocks
+- [x] Drag-and-drop palette, cross-section movement, and live A4 canvas
+- [x] Automatic section renumbering after reorder
+- [x] Debounced autosave with explicit Save fallback
+- [x] Durable Supabase uploads for figures, image pairs, and thumbnails
+
+### Calculation rules
+
+- Interval net = interval cut − interval fill.
+- Cumulative cut/fill are running sums when both source interval cells exist.
+- Cumulative net = cumulative cut − cumulative fill.
+- Positive net is Cut; negative net is Fill; output always shows magnitude.
+- Method variance = `(comparison − baseline) / abs(baseline) × 100`.
+- BOQ difference = calculated LiDAR value − BOQ value.
+- Truck trips = `ceil(abs(volume) / capacity)`.
+- Missing required inputs remain empty and editable.
+
 ## Phase 1: MVP ✅
 
 Core app built — dashboard, form, preview, 6-slide report, browser PDF export.

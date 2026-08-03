@@ -26,8 +26,10 @@ import {
 } from "@/lib/formatters";
 import {
   getReportById,
+  isPreAnalysisReport,
+  type ReportStatus,
   saveReportDraft,
-  updateReport,
+  updateReportStatus,
 } from "@/lib/report-service";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -46,6 +48,13 @@ const inputClassName =
 
 const textareaClassName =
   "w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#2B2B2B] focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]";
+
+const lifecycleStatusOptions: Array<{ value: ReportStatus; label: string }> = [
+  { value: "draft", label: "Draft" },
+  { value: "ready", label: "Ready for review" },
+  { value: "needs_review", label: "Needs review" },
+  { value: "exported", label: "Exported" },
+];
 
 function FormField({
   label,
@@ -194,19 +203,17 @@ function NewReportForm() {
   const reportId = searchParams.get("id");
 
   const [data, setData] = useState<ReportData>(DEFAULT_REPORT_DATA);
-  const [loaded, setLoaded] = useState(false);
-  const [notFound, setNotFound] = useState(false);
+  const [loaded, setLoaded] = useState(!reportId);
+  const [notFound, setNotFound] = useState(!reportId);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [draftSaved, setDraftSaved] = useState(false);
+  const [reportStatus, setReportStatus] = useState<ReportStatus>("draft");
+  const [statusSaving, setStatusSaving] = useState(false);
   const supabaseEnabled = isSupabaseConfigured();
 
   useEffect(() => {
-    if (!reportId) {
-      setNotFound(true);
-      setLoaded(true);
-      return;
-    }
+    if (!reportId) return;
 
     const id = reportId;
 
@@ -217,10 +224,16 @@ function NewReportForm() {
         const report = await getReportById(id);
         if (cancelled) return;
 
-        if (!report) {
+        if (!report || !isPreAnalysisReport(report)) {
           setNotFound(true);
+          if (report && !isPreAnalysisReport(report)) {
+            setSaveError(
+              "This report type cannot be edited with the Pre-Analysis form.",
+            );
+          }
         } else {
           setData(report.data);
+          setReportStatus(report.status);
         }
       } catch (error) {
         if (!cancelled) {
@@ -468,6 +481,7 @@ function NewReportForm() {
         );
         return;
       }
+      setReportStatus("draft");
       setDraftSaved(true);
     } finally {
       setSaving(false);
@@ -481,7 +495,7 @@ function NewReportForm() {
     setSaving(true);
 
     try {
-      const saved = await updateReport(reportId, enrichReportData(data), "final");
+      const saved = await saveReportDraft(reportId, enrichReportData(data));
       if (!saved) {
         setSaveError(
           supabaseEnabled
@@ -490,9 +504,33 @@ function NewReportForm() {
         );
         return;
       }
+      setReportStatus("draft");
       router.push(`/reports/preview?id=${reportId}`);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleLifecycleStatusChange(status: ReportStatus) {
+    if (!reportId || statusSaving || status === reportStatus) return;
+    const previous = reportStatus;
+    setReportStatus(status);
+    setStatusSaving(true);
+    setSaveError("");
+
+    try {
+      const ok = await updateReportStatus(reportId, status);
+      if (!ok) {
+        setReportStatus(previous);
+        setSaveError("Could not update report status.");
+      }
+    } catch (error) {
+      setReportStatus(previous);
+      setSaveError(
+        error instanceof Error ? error.message : "Could not update report status.",
+      );
+    } finally {
+      setStatusSaving(false);
     }
   }
 
@@ -515,7 +553,8 @@ function NewReportForm() {
   return (
     <div className="min-h-screen bg-[#F3F4F6]">
       <header className="no-print border-b border-[#E5E7EB] bg-white px-6 py-4">
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-start justify-between gap-4">
+          <div>
           <Link
             href="/dashboard"
             className="text-sm text-[#0869D8] hover:underline"
@@ -525,6 +564,26 @@ function NewReportForm() {
           <h1 className="mt-1 text-xl font-bold text-[#2B2B2B]">
             Create Cut & Fill Report
           </h1>
+          </div>
+          <label className="flex items-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-2 text-xs font-bold text-[#4B5563]">
+            Status
+            <select
+              value={reportStatus}
+              onChange={(event) =>
+                void handleLifecycleStatusChange(
+                  event.target.value as ReportStatus,
+                )
+              }
+              disabled={statusSaving}
+              className="rounded-md border border-[#D1D5DB] bg-white px-2 py-1 text-xs font-bold text-[#1F2937] outline-none disabled:opacity-60"
+            >
+              {lifecycleStatusOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </header>
 

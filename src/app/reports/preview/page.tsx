@@ -7,24 +7,25 @@ import { CutFillReport } from "@/components/report/CutFillReport";
 import { ReportNotFound } from "@/components/report/ReportNotFound";
 import type { ReportData } from "@/lib/report-data";
 import { exportReportPdf, getPdfFilename } from "@/lib/export-report-pdf";
-import { getReportById } from "@/lib/report-service";
+import {
+  getReportById,
+  isPreAnalysisReport,
+  updateReportStatus,
+} from "@/lib/report-service";
 
 function PreviewReportContent() {
   const searchParams = useSearchParams();
   const reportId = searchParams.get("id");
 
   const [data, setData] = useState<ReportData | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  const [notFound, setNotFound] = useState(!reportId);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
 
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    if (!reportId) {
-      setNotFound(true);
-      return;
-    }
+    if (!reportId) return;
 
     const id = reportId;
 
@@ -35,8 +36,13 @@ function PreviewReportContent() {
         const report = await getReportById(id);
         if (cancelled) return;
 
-        if (!report) {
+        if (!report || !isPreAnalysisReport(report)) {
           setNotFound(true);
+          if (report && !isPreAnalysisReport(report)) {
+            setLoadError(
+              "This report type cannot be previewed with the Pre-Analysis slide viewer.",
+            );
+          }
           return;
         }
 
@@ -70,6 +76,9 @@ function PreviewReportContent() {
       await exportReportPdf({
         filename: getPdfFilename(data.reportTitle),
       });
+      if (reportId) {
+        void updateReportStatus(reportId, "exported");
+      }
     } catch (error) {
       const message =
         error instanceof Error
@@ -84,6 +93,9 @@ function PreviewReportContent() {
 
   function handleBrowserPrint() {
     window.print();
+    if (reportId) {
+      void updateReportStatus(reportId, "exported");
+    }
   }
 
   if (notFound || !reportId) {
