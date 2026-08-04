@@ -11,6 +11,7 @@ import {
   getAllReports,
   isFullCutFillReport,
   isPreAnalysisReport,
+  updateReportDeadline,
   type NormalizedReportType,
   type ReportStatus,
   type SavedReport,
@@ -21,6 +22,7 @@ import {
   getReportTypeLabel,
 } from "@/lib/report-routes";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { AppAlertDialog, AppConfirmDialog } from "@/components/ui/AppDialog";
 
 const reportActionButtonStyle: CSSProperties = {
   fontFamily: "inherit",
@@ -75,11 +77,69 @@ function getReportCardCopy(report: SavedReport): {
   };
 }
 
+function dateOnly(value: Date): Date {
+  return new Date(value.getFullYear(), value.getMonth(), value.getDate());
+}
+
+function deadlineToInputValue(deadlineAt: string | null): string {
+  if (!deadlineAt) return "";
+  const date = new Date(deadlineAt);
+  if (Number.isNaN(date.getTime())) return "";
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function inputValueToDeadline(value: string): string | null {
+  if (!value) return null;
+  return new Date(`${value}T17:00:00+07:00`).toISOString();
+}
+
+function formatDeadline(deadlineAt: string | null): string {
+  if (!deadlineAt) return "No deadline";
+  const date = new Date(deadlineAt);
+  if (Number.isNaN(date.getTime())) return "No deadline";
+  return date.toLocaleDateString("th-TH", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function getDeadlineState(deadlineAt: string | null): {
+  label: string;
+  className: string;
+} {
+  if (!deadlineAt) {
+    return {
+      label: "No deadline",
+      className: "bg-[#F1F5F9] text-[#64748B]",
+    };
+  }
+  const today = dateOnly(new Date());
+  const dueDate = dateOnly(new Date(deadlineAt));
+  const diffDays = Math.ceil(
+    (dueDate.getTime() - today.getTime()) / (24 * 60 * 60 * 1000),
+  );
+  if (diffDays < 0) {
+    return { label: "Overdue", className: "bg-[#FEF2F2] text-[#C2414B]" };
+  }
+  if (diffDays === 0) {
+    return { label: "Due today", className: "bg-[#FFF7ED] text-[#C2410C]" };
+  }
+  if (diffDays <= 7) {
+    return { label: `${diffDays} days`, className: "bg-[#FFFBEB] text-[#A16207]" };
+  }
+  return { label: "Scheduled", className: "bg-[#ECFDF5] text-[#047857]" };
+}
+
 function CreateReportActions() {
   const router = useRouter();
   const [creatingType, setCreatingType] = useState<NormalizedReportType | null>(
     null,
   );
+  const [errorMessage, setErrorMessage] = useState("");
 
   async function handleCreate(type: NormalizedReportType) {
     if (creatingType) return;
@@ -90,7 +150,7 @@ function CreateReportActions() {
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Could not create report.";
-      alert(message);
+      setErrorMessage(message);
     } finally {
       setCreatingType(null);
     }
@@ -100,6 +160,12 @@ function CreateReportActions() {
 
   return (
     <div id="create-report" className="grid gap-3 md:grid-cols-2">
+      <AppAlertDialog
+        open={errorMessage.length > 0}
+        title="Could not create report"
+        message={errorMessage}
+        onClose={() => setErrorMessage("")}
+      />
       <button
         type="button"
         onClick={() => void handleCreate("pre_analysis")}
@@ -164,11 +230,14 @@ function ReportCard({
   onRefresh: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const card = getReportCardCopy(report);
   const typeLabel = getReportTypeLabel(report);
   const editHref = getReportEditPath(report);
   const previewHref = getReportPreviewPath(report);
   const statusCopy = reportStatusCopy[report.status];
+  const deadlineState = getDeadlineState(report.deadlineAt);
 
   async function handleDuplicate() {
     if (busy) return;
@@ -178,36 +247,55 @@ function ReportCard({
       if (copy) {
         onRefresh();
       } else {
-        alert("Could not duplicate report.");
+        setErrorMessage("Could not duplicate report.");
       }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Could not duplicate report.";
-      alert(message);
+      setErrorMessage(message);
     } finally {
       setBusy(false);
     }
   }
 
   async function handleDelete() {
-    const confirmed = window.confirm(
-      `Delete "${card.title}"?\n\nThis cannot be undone.`,
-    );
-    if (!confirmed) return;
+    setDeleteDialogOpen(true);
+  }
 
+  async function confirmDelete() {
     if (busy) return;
+    setDeleteDialogOpen(false);
     setBusy(true);
     try {
       const ok = await deleteReport(report.id);
       if (ok) {
         onRefresh();
       } else {
-        alert("Could not delete report.");
+        setErrorMessage("Could not delete report.");
       }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Could not delete report.";
-      alert(message);
+      setErrorMessage(message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeadlineChange(value: string) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const ok = await updateReportDeadline(report.id, inputValueToDeadline(value));
+      if (ok) {
+        onRefresh();
+      } else {
+        setErrorMessage("Could not update deadline.");
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Could not update deadline.";
+      setErrorMessage(message);
     } finally {
       setBusy(false);
     }
@@ -215,6 +303,21 @@ function ReportCard({
 
   return (
     <article className="rounded-xl border border-[#D9E3EF] bg-white p-5 transition hover:border-[#ABCDEB]">
+      <AppAlertDialog
+        open={errorMessage.length > 0}
+        title="Report action failed"
+        message={errorMessage}
+        onClose={() => setErrorMessage("")}
+      />
+      <AppConfirmDialog
+        open={deleteDialogOpen}
+        title="Delete report"
+        message={`Delete "${card.title}"?\n\nThis cannot be undone.`}
+        confirmLabel="Delete"
+        danger
+        onCancel={() => setDeleteDialogOpen(false)}
+        onConfirm={() => void confirmDelete()}
+      />
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h3 className="line-clamp-2 text-lg font-bold leading-tight text-[#172033]">
@@ -245,6 +348,41 @@ function ReportCard({
       <p className="mt-4 border-t border-[#E8EEF5] pt-3 text-xs text-[#94A3B8]">
         Updated {formatReportDate(report.updatedAt)}
       </p>
+
+      <dl className="mt-3 divide-y divide-[#E8EEF5] border-y border-[#E8EEF5] text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <dt className="font-bold uppercase text-[#64748B]">Report deadline</dt>
+          <dd className="flex items-center gap-2 font-semibold text-[#334155]">
+            <span>{formatDeadline(report.deadlineAt)}</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${deadlineState.className}`}
+            >
+              {deadlineState.label}
+            </span>
+          </dd>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <dt className="font-bold uppercase text-[#64748B]">Edit deadline</dt>
+          <dd className="flex min-w-[220px] flex-1 items-center gap-2 sm:max-w-[320px]">
+            <input
+              type="date"
+              value={deadlineToInputValue(report.deadlineAt)}
+              onChange={(event) => void handleDeadlineChange(event.target.value)}
+              disabled={busy}
+              aria-label={`Deadline for ${card.title}`}
+              className="h-8 min-w-0 flex-1 rounded-md border border-[#CBD5E1] bg-white px-2 text-xs font-semibold text-[#334155] outline-none focus:border-[#2A6BB5]"
+            />
+            <button
+              type="button"
+              onClick={() => void handleDeadlineChange("")}
+              disabled={busy || !report.deadlineAt}
+              className="h-8 rounded-md border border-[#D9E3EF] px-2 text-xs font-bold text-[#64748B] hover:bg-white disabled:opacity-40"
+            >
+              Clear
+            </button>
+          </dd>
+        </div>
+      </dl>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Link
@@ -333,11 +471,27 @@ export function DashboardReportManager() {
     const haystack = `${card.title} ${card.subtitle} ${card.detail}`.toLowerCase();
     return haystack.includes(search.trim().toLowerCase());
   });
-  const fullCount = reports.filter(isFullCutFillReport).length;
-  const draftCount = reports.filter((report) => report.status === "draft").length;
-  const readyCount = reports.filter(
-    (report) => report.status === "ready" || report.status === "exported",
-  ).length;
+  const activeReports = reports.filter((report) => report.status !== "exported");
+  const today = dateOnly(new Date());
+  const inSevenDays = new Date(today);
+  inSevenDays.setDate(inSevenDays.getDate() + 7);
+  const overdueCount = activeReports.filter((report) => {
+    if (!report.deadlineAt) return false;
+    return dateOnly(new Date(report.deadlineAt)).getTime() < today.getTime();
+  }).length;
+  const dueSoonCount = activeReports.filter((report) => {
+    if (!report.deadlineAt) return false;
+    const deadline = dateOnly(new Date(report.deadlineAt));
+    return deadline.getTime() >= today.getTime() && deadline.getTime() <= inSevenDays.getTime();
+  }).length;
+  const noDeadlineCount = activeReports.filter((report) => !report.deadlineAt).length;
+  const nextDeadlineReport = activeReports
+    .filter((report) => report.deadlineAt)
+    .sort(
+      (a, b) =>
+        new Date(a.deadlineAt ?? 0).getTime() -
+        new Date(b.deadlineAt ?? 0).getTime(),
+    )[0];
   const reportGroups: Array<{
     key: string;
     title: string;
@@ -371,12 +525,18 @@ export function DashboardReportManager() {
     <div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          ["รายงานทั้งหมด", String(reports.length), "All saved reports", "#1B4F8A", "#EEF4FB"],
-          ["Full Cut & Fill", String(fullCount), "Measured A4 reports", "#1D5630", "#EDFAF3"],
-          ["พร้อมใช้งาน", String(readyCount), "Ready or exported", "#047857", "#ECFDF5"],
-          ["ฉบับร่าง", String(draftCount), "Reports in progress", "#B45309", "#FFFBEB"],
-          ["Storage", supabaseEnabled ? "Cloud" : "Local", supabaseEnabled ? "Synced to account" : "This browser only", "#475569", "#F1F5F9"],
-        ].map(([label, value, detail, color, background]) => (
+          ["เลยกำหนด", String(overdueCount), "Active reports past deadline", "#C2414B", "#FEF2F2", "!"],
+          ["ครบกำหนด 7 วัน", String(dueSoonCount), "Due today through next 7 days", "#A16207", "#FFFBEB", "7"],
+          ["ยังไม่กำหนดวัน", String(noDeadlineCount), "Active reports without deadline", "#475569", "#F1F5F9", "—"],
+          [
+            "Deadline ถัดไป",
+            nextDeadlineReport ? formatDeadline(nextDeadlineReport.deadlineAt) : "—",
+            nextDeadlineReport ? getReportCardCopy(nextDeadlineReport).title : "No scheduled reports",
+            "#1B4F8A",
+            "#EEF4FB",
+            "→",
+          ],
+        ].map(([label, value, detail, color, background, icon]) => (
           <div
             key={label}
             className="rounded-xl border border-[#D9E3EF] bg-white p-4"
@@ -385,9 +545,9 @@ export function DashboardReportManager() {
               className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg text-sm font-black"
               style={{ color, background }}
             >
-              {label === "รายงานทั้งหมด" ? "▤" : label === "พร้อมใช้งาน" ? "✓" : label === "ฉบับร่าง" ? "◷" : "◆"}
+              {icon}
             </div>
-            <p className="text-xl font-extrabold tabular-nums" style={{ color }}>
+            <p className="text-lg font-bold tabular-nums" style={{ color }}>
               {value}
             </p>
             <p className="mt-0.5 text-xs font-semibold text-[#334155]">{label}</p>

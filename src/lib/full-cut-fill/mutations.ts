@@ -71,6 +71,7 @@ export interface FullCutFillSectionCreateInput {
   numberLabel?: string;
   subtitle?: string;
   intro?: string;
+  accentColor?: string;
   visible?: boolean;
 }
 
@@ -80,6 +81,7 @@ export type FullCutFillSectionUpdatePatch = {
   title?: string;
   subtitle?: string;
   intro?: string;
+  accentColor?: string;
 };
 
 type ComponentCreateBase = {
@@ -939,6 +941,7 @@ export function addFullCutFillSection(
     title: asString(input.title),
     subtitle: asString(input.subtitle),
     intro: asString(input.intro),
+    accentColor: asString(input.accentColor),
     visible: asBoolean(input.visible, true),
     order: insertAt,
   };
@@ -976,6 +979,9 @@ export function updateFullCutFillSection(
       ? { subtitle: asString(patch.subtitle) }
       : {}),
     ...(patch.intro !== undefined ? { intro: asString(patch.intro) } : {}),
+    ...(patch.accentColor !== undefined
+      ? { accentColor: asString(patch.accentColor) }
+      : {}),
     id: current.id,
     order: current.order,
     visible: current.visible,
@@ -986,7 +992,8 @@ export function updateFullCutFillSection(
     next.numberLabel === current.numberLabel &&
     next.title === current.title &&
     next.subtitle === current.subtitle &&
-    next.intro === current.intro
+    next.intro === current.intro &&
+    next.accentColor === current.accentColor
   ) {
     return data;
   }

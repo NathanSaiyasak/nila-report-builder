@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { ImageUploadField } from "@/components/form/ImageUploadField";
 import { ReportNotFound } from "@/components/report/ReportNotFound";
+import { AppConfirmDialog } from "@/components/ui/AppDialog";
 import {
   createRowId,
   DEFAULT_REPORT_DATA,
@@ -55,6 +56,12 @@ const lifecycleStatusOptions: Array<{ value: ReportStatus; label: string }> = [
   { value: "needs_review", label: "Needs review" },
   { value: "exported", label: "Exported" },
 ];
+
+type PendingDelete =
+  | { kind: "earthwork"; index: number; title: string; message: string }
+  | { kind: "observation"; index: number; title: string; message: string }
+  | { kind: "risk"; index: number; title: string; message: string }
+  | { kind: "comparison"; index: number; title: string; message: string };
 
 function FormField({
   label,
@@ -210,6 +217,7 @@ function NewReportForm() {
   const [draftSaved, setDraftSaved] = useState(false);
   const [reportStatus, setReportStatus] = useState<ReportStatus>("draft");
   const [statusSaving, setStatusSaving] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const supabaseEnabled = isSupabaseConfigured();
 
   useEffect(() => {
@@ -302,18 +310,12 @@ function NewReportForm() {
   }
 
   function deleteEarthworkRow(index: number) {
-    if (
-      !window.confirm(
-        "Delete this earthwork item? This cannot be undone after saving.",
-      )
-    ) {
-      return;
-    }
-
-    setData((prev) => ({
-      ...prev,
-      earthworkRows: prev.earthworkRows.filter((_, i) => i !== index),
-    }));
+    setPendingDelete({
+      kind: "earthwork",
+      index,
+      title: "Delete earthwork item",
+      message: "Delete this earthwork item? This cannot be undone after saving.",
+    });
   }
 
   function updateEarthworkColorMode(mode: EarthworkColorMode) {
@@ -347,20 +349,12 @@ function NewReportForm() {
       return;
     }
 
-    if (
-      !window.confirm(
-        "Delete this observation? At least one observation must remain.",
-      )
-    ) {
-      return;
-    }
-
-    setData((prev) => ({
-      ...prev,
-      earthworkObservations: prev.earthworkObservations.filter(
-        (_, i) => i !== index,
-      ),
-    }));
+    setPendingDelete({
+      kind: "observation",
+      index,
+      title: "Delete observation",
+      message: "Delete this observation? At least one observation must remain.",
+    });
   }
 
   function updateRiskCard(
@@ -391,18 +385,12 @@ function NewReportForm() {
       return;
     }
 
-    if (
-      !window.confirm(
-        "Delete this risk card? At least one risk card must remain.",
-      )
-    ) {
-      return;
-    }
-
-    setData((prev) => ({
-      ...prev,
-      riskCards: prev.riskCards.filter((_, i) => i !== index),
-    }));
+    setPendingDelete({
+      kind: "risk",
+      index,
+      title: "Delete risk card",
+      message: "Delete this risk card? At least one risk card must remain.",
+    });
   }
 
   function updateDeliverable(
@@ -451,18 +439,46 @@ function NewReportForm() {
       return;
     }
 
-    if (
-      !window.confirm(
-        "Delete this feature row? At least one row must remain.",
-      )
-    ) {
-      return;
-    }
+    setPendingDelete({
+      kind: "comparison",
+      index,
+      title: "Delete feature row",
+      message: "Delete this feature row? At least one row must remain.",
+    });
+  }
 
-    setData((prev) => ({
-      ...prev,
-      comparisonFeatures: prev.comparisonFeatures.filter((_, i) => i !== index),
-    }));
+  function confirmPendingDelete() {
+    if (!pendingDelete) return;
+    const { kind, index } = pendingDelete;
+    setData((prev) => {
+      switch (kind) {
+        case "earthwork":
+          return {
+            ...prev,
+            earthworkRows: prev.earthworkRows.filter((_, i) => i !== index),
+          };
+        case "observation":
+          return {
+            ...prev,
+            earthworkObservations: prev.earthworkObservations.filter(
+              (_, i) => i !== index,
+            ),
+          };
+        case "risk":
+          return {
+            ...prev,
+            riskCards: prev.riskCards.filter((_, i) => i !== index),
+          };
+        case "comparison":
+          return {
+            ...prev,
+            comparisonFeatures: prev.comparisonFeatures.filter(
+              (_, i) => i !== index,
+            ),
+          };
+      }
+    });
+    setPendingDelete(null);
   }
 
   async function handleSaveDraft() {
@@ -552,6 +568,15 @@ function NewReportForm() {
 
   return (
     <div className="min-h-screen bg-[#F3F4F6]">
+      <AppConfirmDialog
+        open={pendingDelete !== null}
+        title={pendingDelete?.title ?? "Delete item"}
+        message={pendingDelete?.message ?? ""}
+        confirmLabel="Delete"
+        danger
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmPendingDelete}
+      />
       <header className="no-print border-b border-[#E5E7EB] bg-white px-6 py-4">
         <div className="mx-auto flex max-w-4xl flex-wrap items-start justify-between gap-4">
           <div>

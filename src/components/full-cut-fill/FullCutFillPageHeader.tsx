@@ -1,12 +1,17 @@
 import { NilaLogo } from "@/components/report/NilaLogo";
-import type { FullCutFillFacts } from "@/lib/full-cut-fill/types";
+import type {
+  FullCutFillDocumentSettings,
+  FullCutFillFacts,
+} from "@/lib/full-cut-fill/types";
 
 export function FullCutFillPageHeader({
   facts,
+  document,
   pageLabel,
   showPageNumber = true,
 }: {
   facts: FullCutFillFacts;
+  document: FullCutFillDocumentSettings;
   pageLabel: string;
   showPageNumber?: boolean;
 }) {
@@ -15,14 +20,16 @@ export function FullCutFillPageHeader({
   const projectName = project.projectName.trim();
   const route = project.routeName.trim();
   const location = project.province.trim();
-  const firstLine = highway
+  const autoFirstLine = highway
     ? `ทางหลวงหมายเลข ${highway}${projectName ? ` ${projectName}` : ""}`
     : projectName || "รายงานคำนวณปริมาณดินตัด-ดินถม";
-  const secondLine = route
+  const autoSecondLine = route
     ? `ตอน ${route}`
     : location
       ? location
     : project.reportTitle.trim() || "NILA Cut & Fill Report";
+  const firstLine = document.headerPrimaryText.trim() || autoFirstLine;
+  const secondLine = document.headerSecondaryText.trim() || autoSecondLine;
 
   return (
     <header

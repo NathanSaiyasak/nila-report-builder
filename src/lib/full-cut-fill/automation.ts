@@ -4,7 +4,7 @@ import {
   detectCalculationMethodologyVariant,
 } from "./calculation-methodology";
 import { deriveStationSeriesCalculations } from "./station-calculations";
-import { createDefaultFullCutFillData } from "./defaults";
+import { createFullCutFillTemplateData } from "./defaults";
 import type {
   FullCutFillComponent,
   FullCutFillReportData,
@@ -21,10 +21,18 @@ export interface FullCutFillAutomationSummary {
 export function createBlankFullCutFillCanvas(
   data: FullCutFillReportData,
 ): FullCutFillReportData {
+  const template = createFullCutFillTemplateData(data);
+  const sourceSections = data.sections.length > 0 ? data.sections : template.sections;
   return {
     ...data,
+    document: {
+      ...data.document,
+      canvasInitialized: true,
+      showHeader: true,
+      showPageNumbers: true,
+    },
     components: [],
-    sections: data.sections.map((section, order) => ({
+    sections: sourceSections.map((section, order) => ({
       ...section,
       order,
       visible: section.visible !== false,
@@ -38,7 +46,7 @@ export function createGeneratedFullCutFillReport(
   data: FullCutFillReportData;
   summary: FullCutFillAutomationSummary;
 } {
-  const template = createDefaultFullCutFillData();
+  const template = createFullCutFillTemplateData(data);
   const sections = template.sections.map((templateSection, order) => {
     const existing = data.sections.find(
       (section) => section.key === templateSection.key,
@@ -49,6 +57,7 @@ export function createGeneratedFullCutFillReport(
       title: existing?.title || templateSection.title,
       subtitle: existing?.subtitle ?? templateSection.subtitle,
       intro: existing?.intro ?? templateSection.intro,
+      accentColor: existing?.accentColor ?? templateSection.accentColor,
       visible: existing?.visible ?? templateSection.visible,
       order,
     };
@@ -57,7 +66,12 @@ export function createGeneratedFullCutFillReport(
   return automateFullCutFillReport({
     ...template,
     facts: data.facts,
-    document: data.document,
+    document: {
+      ...template.document,
+      canvasInitialized: true,
+      headerPrimaryText: data.document.headerPrimaryText,
+      headerSecondaryText: data.document.headerSecondaryText,
+    },
     sections,
   });
 }
@@ -207,10 +221,19 @@ function deriveStationCalculations(data: FullCutFillReportData): {
     netClassification:
       signedNet > 0 ? "cut" : signedNet < 0 ? "fill" : "balanced",
   };
-  const volumeKey =
-    data.facts.stationCalculationMethod === "surface_to_surface"
-      ? "surfaceToSurface"
-      : "averageEndArea";
+  const nextVolumes = { ...data.facts.volumes };
+  if (
+    data.facts.stationCalculationMethod === "average_end_area" ||
+    data.facts.stationCalculationMethod === "both"
+  ) {
+    nextVolumes.averageEndArea = result;
+  }
+  if (
+    data.facts.stationCalculationMethod === "surface_to_surface" ||
+    data.facts.stationCalculationMethod === "both"
+  ) {
+    nextVolumes.surfaceToSurface = result;
+  }
 
   return {
     data: {
@@ -218,10 +241,7 @@ function deriveStationCalculations(data: FullCutFillReportData): {
       facts: {
         ...data.facts,
         surveySegments,
-        volumes: {
-          ...data.facts.volumes,
-          [volumeKey]: result,
-        },
+        volumes: nextVolumes,
       },
     },
     calculatedRows,

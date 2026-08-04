@@ -3,6 +3,7 @@ import {
   createDefaultFullCutFillData,
   createEmptyFacts,
   createEmptyVolumeMethodResult,
+  createFullCutFillTemplateData,
   createUnassignedSection,
   UNASSIGNED_SECTION_KEY,
 } from "./defaults";
@@ -530,8 +531,9 @@ function normalizeFacts(
       seenIds,
     ),
     stationCalculationMethod:
-      value.stationCalculationMethod === "surface_to_surface"
-        ? "surface_to_surface"
+      value.stationCalculationMethod === "surface_to_surface" ||
+      value.stationCalculationMethod === "both"
+        ? value.stationCalculationMethod
         : "average_end_area",
     volumes: {
       averageEndArea: normalizeVolumeMethod(
@@ -616,6 +618,7 @@ function normalizeSections(
       title: asString(item.title) || "Untitled section",
       subtitle: asString(item.subtitle),
       intro: asString(item.intro),
+      accentColor: asString(item.accentColor),
       visible: asBoolean(item.visible, true),
       order: index,
     });
@@ -1204,13 +1207,27 @@ function normalizeComponentsDraft(
   return drafts;
 }
 
-function normalizeDocument(value: unknown): FullCutFillDocumentSettings {
-  const defaults = createDefaultFullCutFillData().document;
-  if (!isRecord(value)) return defaults;
+function normalizeDocument(
+  value: unknown,
+  fallbackCanvasInitialized: boolean,
+): FullCutFillDocumentSettings {
+  const defaults = createFullCutFillTemplateData().document;
+  if (!isRecord(value)) {
+    return {
+      ...defaults,
+      canvasInitialized: fallbackCanvasInitialized,
+    };
+  }
   return {
+    canvasInitialized: asBoolean(
+      value.canvasInitialized,
+      fallbackCanvasInitialized,
+    ),
     showHeader: asBoolean(value.showHeader, defaults.showHeader),
     showFooter: asBoolean(value.showFooter, defaults.showFooter),
     showPageNumbers: asBoolean(value.showPageNumbers, defaults.showPageNumbers),
+    headerPrimaryText: asString(value.headerPrimaryText),
+    headerSecondaryText: asString(value.headerSecondaryText),
   };
 }
 
@@ -1326,6 +1343,9 @@ export function normalizeFullCutFillData(
     facts,
     sections,
     components,
-    document: normalizeDocument(raw.document),
+    document: normalizeDocument(
+      raw.document,
+      sections.length > 0 || components.length > 0,
+    ),
   };
 }

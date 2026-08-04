@@ -29,7 +29,11 @@ import {
   updateFullCutFillSection,
 } from "@/lib/full-cut-fill/mutations";
 import { resolveCalloutNumbers } from "@/lib/full-cut-fill/component-numbering";
-import { sectionThemeStyle } from "@/lib/full-cut-fill/section-theme";
+import {
+  normalizeSectionAccentColor,
+  resolveSectionAccent,
+  sectionThemeStyle,
+} from "@/lib/full-cut-fill/section-theme";
 import {
   FULL_CUT_FILL_PALETTE,
   createPaletteComponentInput,
@@ -1252,15 +1256,13 @@ export function FullCutFillBodyEditor({
               className="flex items-center gap-1"
               onClick={(event) => event.stopPropagation()}
             >
-              {data.sections.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setShowAdvancedSettings(true)}
-                  className="fcf-canvas-toolbar-button flex h-[26px] items-center rounded-full bg-[#1E293B] px-3 font-bold leading-none text-white transition hover:bg-[#0F172A]"
-                >
-                  Advanced settings
-                </button>
-              ) : null}
+              <button
+                type="button"
+                onClick={() => setShowAdvancedSettings(true)}
+                className="fcf-canvas-toolbar-button flex h-[26px] items-center rounded-full bg-[#1E293B] px-3 font-bold leading-none text-white transition hover:bg-[#0F172A]"
+              >
+                Advanced settings
+              </button>
               {canvasActions}
             </div>
           </div>
@@ -1326,6 +1328,22 @@ export function FullCutFillBodyEditor({
                     onChange={onChange}
                   />
               ))}
+              {data.sections.length === 0 ? (
+                <EditableA4PageScaler zoom={canvasZoom}>
+                  <article
+                    data-fcf-canvas-page="true"
+                    className="relative mx-auto box-border h-[297mm] overflow-hidden bg-white ring-1 ring-black/10"
+                    style={{ width: "210mm" }}
+                    aria-label="Blank A4 canvas"
+                    onClick={() => {
+                      setSelectedComponentId(null);
+                      setSelectedComponentIds([]);
+                      setEditingComponentId(null);
+                      setSidebarMode("components");
+                    }}
+                  />
+                </EditableA4PageScaler>
+              ) : null}
             </div>
           </div>
           <div
@@ -1364,28 +1382,6 @@ export function FullCutFillBodyEditor({
         </section>
       ) : null}
 
-      {data.sections.length === 0 ? (
-        <div className="fcf-canvas-empty rounded-xl border border-dashed border-[#D1D5DB] bg-[#F9FAFB] px-6 py-10 text-center">
-          <p className="text-sm font-medium text-[#2B2B2B]">
-            This report does not yet contain sections.
-          </p>
-          <p className="mt-1 text-sm text-[#6B7280]">
-            Add a section to begin structuring the report body.
-          </p>
-          {!showAddForm && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowAddForm(true);
-                setShowAdvancedSettings(true);
-              }}
-            className="mt-4 rounded-lg border border-[#0869D8] px-3 py-1.5 text-xs font-semibold text-[#0869D8] hover:bg-[#EFF6FF]"
-          >
-              Add Section 01
-            </button>
-          )}
-        </div>
-      ) : null}
       </div>
 
       {showAdvancedSettings ? (
@@ -1494,6 +1490,49 @@ export function FullCutFillBodyEditor({
                       </span>
                     </label>
                   ))}
+                </div>
+
+                <div className="mt-4 grid gap-3 border-t border-[#E5E7EB] pt-4 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="fcf-report-settings-label mb-1 block font-medium text-[#2B2B2B]">
+                      Header first line
+                    </span>
+                    <input
+                      type="text"
+                      value={data.document.headerPrimaryText}
+                      onChange={(event) =>
+                        onChange((prev) => ({
+                          ...prev,
+                          document: {
+                            ...prev.document,
+                            headerPrimaryText: event.target.value,
+                          },
+                        }))
+                      }
+                      className={inputClassName}
+                      placeholder="Auto from Facts"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="fcf-report-settings-label mb-1 block font-medium text-[#2B2B2B]">
+                      Header second line
+                    </span>
+                    <input
+                      type="text"
+                      value={data.document.headerSecondaryText}
+                      onChange={(event) =>
+                        onChange((prev) => ({
+                          ...prev,
+                          document: {
+                            ...prev.document,
+                            headerSecondaryText: event.target.value,
+                          },
+                        }))
+                      }
+                      className={inputClassName}
+                      placeholder="Auto from Facts"
+                    />
+                  </label>
                 </div>
               </section>
 
@@ -4129,6 +4168,7 @@ function EditableA4Section({
               {data.document.showHeader ? (
                 <FullCutFillPageHeader
                   facts={data.facts}
+                  document={data.document}
                   pageLabel={String(pageNumber)}
                   showPageNumber={data.document.showPageNumbers}
                 />
@@ -4634,9 +4674,16 @@ function FullCutFillSectionCard({
   const isFirst = index === 0;
   const isLast = index === totalCount - 1;
   const componentCount = countComponentsForSection(data, section.id);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   function patchField(
-    field: "key" | "numberLabel" | "title" | "subtitle" | "intro",
+    field:
+      | "key"
+      | "numberLabel"
+      | "title"
+      | "subtitle"
+      | "intro"
+      | "accentColor",
     value: string,
   ) {
     onChange((prev) =>
@@ -4645,13 +4692,7 @@ function FullCutFillSectionCard({
   }
 
   function handleDelete() {
-    const confirmed = window.confirm(
-      `Delete “${name}”?\n\nThis section and its ${componentCount} ${
-        componentCount === 1 ? "component" : "components"
-      } will be removed from the current report draft. This action will be saved only when you save the report.`,
-    );
-    if (!confirmed) return;
-    onChange((prev) => deleteFullCutFillSection(prev, section.id));
+    setDeleteDialogOpen(true);
   }
 
   function moveSection(delta: -1 | 1) {
@@ -4663,6 +4704,8 @@ function FullCutFillSectionCard({
       return moveFullCutFillSection(prev, section.id, currentIndex + delta);
     });
   }
+  const resolvedAccent = resolveSectionAccent(section);
+  const authoredAccent = normalizeSectionAccentColor(section.accentColor);
 
   return (
     <article
@@ -4753,6 +4796,23 @@ function FullCutFillSectionCard({
             className={inputClassName}
           />
         </label>
+        <label className="block">
+          <span className={labelClassName}>Section color (hex)</span>
+          <div className="flex items-center gap-2">
+            <span
+              className="h-8 w-8 shrink-0 rounded-md border border-[#DCE4EC]"
+              style={{ backgroundColor: authoredAccent ?? resolvedAccent }}
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={section.accentColor}
+              onChange={(e) => patchField("accentColor", e.target.value)}
+              className={inputClassName}
+              placeholder={resolvedAccent}
+            />
+          </div>
+        </label>
         <label className="block sm:col-span-2">
           <span className={labelClassName}>Subtitle</span>
           <input
@@ -4792,6 +4852,39 @@ function FullCutFillSectionCard({
           data={data}
           onChange={onChange}
         />
+      ) : null}
+      {deleteDialogOpen ? (
+        <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-[#0F172A]/55 px-4">
+          <div className="w-full max-w-md rounded-[8px] bg-white p-5 text-[#26313D] shadow-xl">
+            <h3 className="text-lg font-bold text-[#172033]">Delete section</h3>
+            <p className="mt-2 text-sm leading-6 text-[#64748B]">
+              Delete &quot;{name}&quot; and its {componentCount}{" "}
+              {componentCount === 1 ? "component" : "components"} from this
+              report draft?
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteDialogOpen(false)}
+                className="rounded-[5px] border border-[#D5DEE8] bg-white px-3 py-2 text-sm font-bold text-[#344150] hover:bg-[#F4F7FA]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteDialogOpen(false);
+                  onChange((prev) =>
+                    deleteFullCutFillSection(prev, section.id),
+                  );
+                }}
+                className="rounded-[5px] bg-[#EF4B4D] px-3 py-2 text-sm font-bold text-white hover:bg-[#D83B3D]"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </article>
   );

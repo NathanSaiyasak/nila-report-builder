@@ -51,6 +51,7 @@ import type {
   EarthworkBalanceOverviewContent,
   EarthworkMovementFlowContent,
   MassBalanceSummaryContent,
+  GenericDataTableContent,
   StatCardGroupContent,
   TableSizingContent,
   VolumeSummaryMethods,
@@ -78,6 +79,219 @@ function formatThaiNumber(
     maximumFractionDigits: 3,
   });
   return unit ? `${formatted} ${unit}` : formatted;
+}
+
+function finiteNumber(value: number | null | undefined): value is number {
+  return value !== null && value !== undefined && Number.isFinite(value);
+}
+
+function signedNetClassLabel(value: number | null): string {
+  if (!finiteNumber(value)) return "—";
+  if (value > 0) return `${formatThaiNumber(value)} (Cut)`;
+  if (value < 0) return `${formatThaiNumber(Math.abs(value))} (Fill)`;
+  return "Balanced";
+}
+
+function segmentVolumeTotals(segment: FullCutFillSurveySegment): {
+  cut: number | null;
+  fill: number | null;
+  net: number | null;
+} {
+  const lastPoint = segment.stationSeries.at(-1);
+  if (
+    lastPoint &&
+    (finiteNumber(lastPoint.cumCutM3) || finiteNumber(lastPoint.cumFillM3))
+  ) {
+    const cut = finiteNumber(lastPoint.cumCutM3) ? Math.abs(lastPoint.cumCutM3) : 0;
+    const fill = finiteNumber(lastPoint.cumFillM3)
+      ? Math.abs(lastPoint.cumFillM3)
+      : 0;
+    return { cut, fill, net: cut - fill };
+  }
+
+  let cutTotal = 0;
+  let fillTotal = 0;
+  let hasVolume = false;
+  for (const point of segment.stationSeries) {
+    if (finiteNumber(point.intervalCutM3)) {
+      cutTotal += Math.abs(point.intervalCutM3);
+      hasVolume = true;
+    }
+    if (finiteNumber(point.intervalFillM3)) {
+      fillTotal += Math.abs(point.intervalFillM3);
+      hasVolume = true;
+    }
+  }
+
+  if (!hasVolume) return { cut: null, fill: null, net: null };
+  return { cut: cutTotal, fill: fillTotal, net: cutTotal - fillTotal };
+}
+
+function calculationSummaryTableContent(
+  facts: FullCutFillFacts,
+  previous: GenericDataTableContent,
+): GenericDataTableContent {
+  return {
+    ...previous,
+    rows: [
+      [
+        "Average End Area",
+        formatThaiNumber(facts.volumes.averageEndArea.cutM3),
+        formatThaiNumber(facts.volumes.averageEndArea.fillM3),
+        signedNetClassLabel(facts.volumes.averageEndArea.netM3),
+      ],
+      [
+        "Surface to Surface",
+        formatThaiNumber(facts.volumes.surfaceToSurface.cutM3),
+        formatThaiNumber(facts.volumes.surfaceToSurface.fillM3),
+        signedNetClassLabel(facts.volumes.surfaceToSurface.netM3),
+      ],
+    ],
+    totalsRow: previous.totalsRow,
+  };
+}
+
+function segmentVolumeSummaryTableContent(
+  facts: FullCutFillFacts,
+  previous: GenericDataTableContent,
+): GenericDataTableContent {
+  const rows =
+    facts.surveySegments.length > 0
+      ? facts.surveySegments.map((segment, index) => {
+          const totals = segmentVolumeTotals(segment);
+          return [
+            segmentLabelWithRange(segment, index),
+            formatThaiNumber(totals.cut),
+            formatThaiNumber(totals.fill),
+            signedNetClassLabel(totals.net),
+          ];
+        })
+      : [
+          [
+            "รวมทั้งโครงการ",
+            formatThaiNumber(facts.volumes.averageEndArea.cutM3),
+            formatThaiNumber(facts.volumes.averageEndArea.fillM3),
+            signedNetClassLabel(facts.volumes.averageEndArea.netM3),
+          ],
+        ];
+  const totals = rows.reduce(
+    (summary, row) => {
+      const cut = Number(row[1].replace(/,/g, ""));
+      const fill = Number(row[2].replace(/,/g, ""));
+      return {
+        cut: Number.isFinite(cut) ? summary.cut + cut : summary.cut,
+        fill: Number.isFinite(fill) ? summary.fill + fill : summary.fill,
+      };
+    },
+    { cut: 0, fill: 0 },
+  );
+
+  return {
+    ...previous,
+    rows,
+    totalsRow: [
+      previous.totalsRow[0] || "สรุปปริมาตร",
+      formatThaiNumber(totals.cut),
+      formatThaiNumber(totals.fill),
+      signedNetClassLabel(totals.cut - totals.fill),
+    ],
+  };
+}
+
+function detailedSegmentTableContent(
+  facts: FullCutFillFacts,
+  previous: GenericDataTableContent,
+): GenericDataTableContent {
+  const setup = facts.surveySetup;
+  const rows =
+    facts.surveySegments.length > 0
+      ? facts.surveySegments.map((segment, index) => {
+          const useGlobalSurfaceTotals = facts.surveySegments.length === 1;
+          const segmentTotals = segmentVolumeTotals(segment);
+          const cut = useGlobalSurfaceTotals
+            ? facts.volumes.surfaceToSurface.cutM3
+            : segmentTotals.cut;
+          const fill = useGlobalSurfaceTotals
+            ? facts.volumes.surfaceToSurface.fillM3
+            : segmentTotals.fill;
+          const net = useGlobalSurfaceTotals
+            ? facts.volumes.surfaceToSurface.netM3
+            : segmentTotals.net;
+          return [
+            segmentLabelWithRange(segment, index),
+            setup.existingSurface || "—",
+            setup.designSurface || "—",
+            "—",
+            formatThaiNumber(cut),
+            formatThaiNumber(fill),
+            signedNetClassLabel(net),
+          ];
+        })
+      : [
+          [
+            "รวมทั้งโครงการ",
+            setup.existingSurface || "—",
+            setup.designSurface || "—",
+            "—",
+            formatThaiNumber(facts.volumes.surfaceToSurface.cutM3),
+            formatThaiNumber(facts.volumes.surfaceToSurface.fillM3),
+            signedNetClassLabel(facts.volumes.surfaceToSurface.netM3),
+          ],
+        ];
+  const totals = rows.reduce(
+    (summary, row) => {
+      const cut = Number(row[4].replace(/,/g, ""));
+      const fill = Number(row[5].replace(/,/g, ""));
+      return {
+        cut: Number.isFinite(cut) ? summary.cut + cut : summary.cut,
+        fill: Number.isFinite(fill) ? summary.fill + fill : summary.fill,
+      };
+    },
+    { cut: 0, fill: 0 },
+  );
+
+  return {
+    ...previous,
+    rows,
+    totalsRow: [
+      previous.totalsRow[0] || "รวม",
+      "",
+      "",
+      "",
+      formatThaiNumber(totals.cut),
+      formatThaiNumber(totals.fill),
+      signedNetClassLabel(totals.cut - totals.fill),
+    ],
+  };
+}
+
+function resolveDataTableContent(
+  component: Extract<FullCutFillComponent, { type: "data_table" }>,
+  facts: FullCutFillFacts,
+): GenericDataTableContent {
+  const methodologyVariant = detectCalculationMethodologyVariant(
+    component.content,
+  );
+  if (methodologyVariant) {
+    return calculationMethodologyContent(
+      facts,
+      methodologyVariant,
+      component.content,
+    );
+  }
+
+  const presetId = component.factBinding?.presetId;
+  if (presetId === "table.calculation_summary") {
+    return calculationSummaryTableContent(facts, component.content);
+  }
+  if (presetId === "table.segment_volume_summary") {
+    return segmentVolumeSummaryTableContent(facts, component.content);
+  }
+  if (presetId === "table.segment_summary") {
+    return detailedSegmentTableContent(facts, component.content);
+  }
+
+  return component.content;
 }
 
 /**
@@ -3144,18 +3358,7 @@ export function FullCutFillComponentView({
     case "data_table":
       return (
         <div className={widthClass}>
-          <GenericDataTableView
-            content={
-              detectCalculationMethodologyVariant(component.content)
-                ? calculationMethodologyContent(
-                    facts,
-                    detectCalculationMethodologyVariant(component.content) ??
-                      "setup",
-                    component.content,
-                  )
-                : component.content
-            }
-          />
+          <GenericDataTableView content={resolveDataTableContent(component, facts)} />
         </div>
       );
     case "segmented_timeline":

@@ -162,6 +162,7 @@ export function createUnassignedSection(
     title: "Unassigned",
     subtitle: "",
     intro: "",
+    accentColor: "",
     visible: true,
     order,
   };
@@ -229,8 +230,10 @@ export function createEmptyFacts(): FullCutFillFacts {
   };
 }
 
-/** Fresh default Full Cut & Fill payload (no shared mutable singleton). */
-export function createDefaultFullCutFillData(): FullCutFillReportData {
+/** Full guided Full Cut & Fill template used after user chooses report generation. */
+export function createFullCutFillTemplateData(
+  sourceData?: FullCutFillReportData,
+): FullCutFillReportData {
   const sectionDefinitions = [
     ["summary", "01", "บทสรุปผลการสำรวจและข้อค้นพบสำคัญ"],
     ["calculation", "02", "ผลการคำนวณปริมาณดินตัดและดินถม"],
@@ -247,6 +250,7 @@ export function createDefaultFullCutFillData(): FullCutFillReportData {
     title,
     subtitle: "",
     intro: "",
+    accentColor: "",
     visible: true,
     order,
   }));
@@ -286,6 +290,62 @@ export function createDefaultFullCutFillData(): FullCutFillReportData {
       type: "recommendation",
       content: { title, body: "" },
     }) satisfies FullCutFillReportData["components"][number];
+  const finding = (sectionIndex: number, order: number) =>
+    ({
+      ...componentBase(sections[sectionIndex].id, order),
+      type: "finding",
+      content: { title: "", body: "" },
+    }) satisfies FullCutFillReportData["components"][number];
+  const note = (sectionIndex: number, order: number) =>
+    ({
+      ...componentBase(sections[sectionIndex].id, order),
+      type: "note",
+      content: { title: "", body: "", bodyStartsOnNewLine: false },
+    }) satisfies FullCutFillReportData["components"][number];
+  type ProjectSummaryContent = Extract<
+    FullCutFillReportData["components"][number],
+    { type: "project_summary" }
+  >["content"];
+  const projectSummary = (
+    sectionIndex: number,
+    order: number,
+    headingText: string,
+    variant: ProjectSummaryContent["variant"],
+  ) =>
+    ({
+      ...componentBase(sections[sectionIndex].id, order),
+      factBinding: {
+        presetId: `project.${variant}`,
+        mode: "linked",
+        overrides: {},
+      },
+      type: "project_summary",
+      content: {
+        heading: headingText,
+        variant,
+        figures: [],
+      },
+    }) satisfies FullCutFillReportData["components"][number];
+  type VolumeSummaryContent = Extract<
+    FullCutFillReportData["components"][number],
+    { type: "volume_summary" }
+  >["content"];
+  const volumeSummary = (
+    sectionIndex: number,
+    order: number,
+    methods: VolumeSummaryContent["methods"],
+    metric: VolumeSummaryContent["metric"] = "all",
+  ) =>
+    ({
+      ...componentBase(sections[sectionIndex].id, order),
+      factBinding: {
+        presetId: `volume.${methods}.${metric}`,
+        mode: "linked",
+        overrides: {},
+      },
+      type: "volume_summary",
+      content: { methods, metric },
+    }) satisfies FullCutFillReportData["components"][number];
   const dataTable = (
     sectionIndex: number,
     order: number,
@@ -293,34 +353,117 @@ export function createDefaultFullCutFillData(): FullCutFillReportData {
       FullCutFillReportData["components"][number],
       { type: "data_table" }
     >["content"],
+    presetId?: string,
   ) =>
     ({
       ...componentBase(sections[sectionIndex].id, order),
+      ...(presetId
+        ? { factBinding: { presetId, mode: "linked" as const, overrides: {} } }
+        : {}),
       type: "data_table",
       content,
     }) satisfies FullCutFillReportData["components"][number];
   const segmentPlaceholderId = (index: number) => `__segment_${index}__`;
+  const sourceSegments = sourceData?.facts.surveySegments ?? [];
+  const segmentRefs =
+    sourceSegments.length > 0
+      ? sourceSegments.map((segment, index) => ({
+          id: segment.id,
+          label: segment.label.trim() || `ช่วงที่ ${index + 1}`,
+          range:
+            segment.startStation.trim() || segment.endStation.trim()
+              ? `กม. ${segment.startStation.trim() || "—"} ถึง ${
+                  segment.endStation.trim() || "—"
+                }`
+              : "กม. —",
+        }))
+      : [
+          {
+            id: segmentPlaceholderId(0),
+            label: "ช่วงที่ 1",
+            range: "กม. —",
+          },
+        ];
+  const segmentReferenceId = (index: number) =>
+    segmentRefs[index]?.id || segmentPlaceholderId(index);
   const stationTable = (order: number, segmentIndex: number) =>
     ({
       ...componentBase(sections[2].id, order),
       type: "station_table",
-      content: { segmentId: segmentPlaceholderId(segmentIndex) },
+      content: { segmentId: segmentReferenceId(segmentIndex) },
     }) satisfies FullCutFillReportData["components"][number];
   const stationChart = (order: number, segmentIndex: number) =>
     ({
       ...componentBase(sections[2].id, order),
       type: "interval_volume_chart",
-      content: { segmentId: segmentPlaceholderId(segmentIndex) },
+      content: { segmentId: segmentReferenceId(segmentIndex) },
     }) satisfies FullCutFillReportData["components"][number];
   const stationTimeline = (order: number, segmentIndex: number) =>
     ({
       ...componentBase(sections[2].id, order),
       type: "segmented_timeline",
       content: {
-        segmentId: segmentPlaceholderId(segmentIndex),
+        segmentId: segmentReferenceId(segmentIndex),
         segments: [],
         deriveFromFacts: true,
       },
+    }) satisfies FullCutFillReportData["components"][number];
+  const segmentKpiCards = (order: number, segmentIndex: number) => {
+    const segment = segmentRefs[segmentIndex];
+    return {
+      ...componentBase(sections[2].id, order),
+      factBinding: {
+        presetId: `kpi.earthwork_distribution.${segment.id}`,
+        mode: "linked",
+        overrides: {},
+      },
+      type: "stat_card_group",
+      content: {
+        heading: `สรุปการกระจายงานดิน — ${segment.label}`,
+        subheading: segment.range,
+        cards: [
+          {
+            id: createFullCutFillId("card"),
+            label: "ดินตัด",
+            value: "—",
+            unit: "ช่วง",
+            tag: "",
+            tone: "cut" as const,
+          },
+          {
+            id: createFullCutFillId("card"),
+            label: "ดินถม",
+            value: "—",
+            unit: "ช่วง",
+            tag: "",
+            tone: "fill" as const,
+          },
+        ],
+      },
+    } satisfies FullCutFillReportData["components"][number];
+  };
+  const figure = (sectionIndex: number, order: number) =>
+    ({
+      ...componentBase(sections[sectionIndex].id, order),
+      type: "figure",
+      content: {
+        assetId: "",
+        storagePath: "",
+        url: "",
+        alt: "",
+        caption: "",
+        figureLabel: "",
+        credit: "",
+        displayMode: "contain",
+        captionPlacement: "bottom",
+        frameHeightMm: null,
+      },
+    }) satisfies FullCutFillReportData["components"][number];
+  const pageBreak = (sectionIndex: number, order: number) =>
+    ({
+      ...componentBase(sections[sectionIndex].id, order),
+      type: "page_break",
+      content: { reason: "" },
     }) satisfies FullCutFillReportData["components"][number];
   const imagePlaceholder = (
     sectionIndex: number,
@@ -366,84 +509,9 @@ export function createDefaultFullCutFillData(): FullCutFillReportData {
         thumbnailUrl: "",
       },
     }) satisfies FullCutFillReportData["components"][number];
-  const components: FullCutFillReportData["components"] = [
-    {
-      ...componentBase(sections[0].id, 0),
-      factBinding: {
-        presetId: "project.project_overview",
-        mode: "linked",
-        overrides: {},
-      },
-      type: "project_summary",
-      content: {
-        heading: "1.1 ภาพรวมโครงการและขอบเขตการสำรวจ",
-        variant: "project_overview",
-        figures: [],
-      },
-    },
-    heading(0, 1, "1.2 สรุปผลการวิเคราะห์ดินตัด - ดินถม"),
-    {
-      ...componentBase(sections[0].id, 2),
-      factBinding: {
-        presetId: "volume.average_end_area.all",
-        mode: "linked",
-        overrides: {},
-      },
-      type: "volume_summary",
-      content: { methods: "average_end_area", metric: "all" },
-    },
-    {
-      ...componentBase(sections[0].id, 3),
-      factBinding: { presetId: "boq.both", mode: "linked", overrides: {} },
-      type: "boq_summary",
-      content: { view: "both" },
-    },
-    dataTable(0, 4, {
-      title: "",
-      columns: [
-        "รายการ",
-        "Surface to Surface (ลบ.ม.)",
-        "Average End Area (ลบ.ม.)",
-        "ผลต่าง (ลบ.ม.)",
-        "ผลต่าง (%)",
-      ],
-      rows: [],
-      totalsRow: ["", "", "", "", ""],
-      showTotals: false,
-      sortable: true,
-      style: "method_comparison",
-    }),
-    heading(0, 5, "1.3 ข้อค้นพบสำคัญจากการสำรวจ"),
-    { ...componentBase(sections[0].id, 6), type: "finding", content: { title: "", body: "" } },
-    { ...componentBase(sections[0].id, 7), type: "finding", content: { title: "", body: "" } },
-    { ...componentBase(sections[0].id, 8), type: "finding", content: { title: "", body: "" } },
-    heading(0, 9, "1.4 แนวทางการวางแผนและบริหารงานดิน"),
-    { ...componentBase(sections[0].id, 10), type: "earthwork_movement_flow", content: { cutTitle: "แหล่งดินตัด", cutDescription: "", movementTitle: "การเคลื่อนย้ายภายในโครงการ", movementDescription: "", fillTitle: "พื้นที่รับดินถม", fillDescription: "" } },
-    recommendation(0, 11),
-    heading(1, 0, "2.1 ข้อมูลและหลักเกณฑ์ที่ใช้ในการคำนวณ"),
-    dataTable(1, 1, {
-      title: "ข้อมูลการสำรวจและการคำนวณ",
-      columns: ["รายการ", "รายละเอียด"],
-      rows: [],
-      totalsRow: ["", ""],
-      showTotals: false,
-      sortable: false,
-      style: "calculation_methodology",
-      methodologyVariant: "setup",
-    }),
-    heading(1, 2, "2.2 ผลการคำนวณแบบ Surface to Surface"),
-    {
-      ...componentBase(sections[1].id, 3),
-      factBinding: {
-        presetId: "volume.surface_to_surface.all",
-        mode: "linked",
-        overrides: {},
-      },
-      type: "volume_summary",
-      content: { methods: "surface_to_surface", metric: "all" },
-    },
-    dataTable(1, 4, {
-      title: "",
+  const surfaceSegmentTable = (sectionIndex: number, order: number) =>
+    dataTable(sectionIndex, order, {
+      title: "Detailed volume table",
       columns: [
         "ช่วงโครงการ",
         "Surface 1",
@@ -458,21 +526,10 @@ export function createDefaultFullCutFillData(): FullCutFillReportData {
       showTotals: true,
       sortable: false,
       style: "segment_volume",
-    }),
-    narrative(1, 5),
-    heading(1, 6, "2.3 ผลการคำนวณแบบ Average End Area"),
-    {
-      ...componentBase(sections[1].id, 7),
-      factBinding: {
-        presetId: "volume.average_end_area.all",
-        mode: "linked",
-        overrides: {},
-      },
-      type: "volume_summary",
-      content: { methods: "average_end_area", metric: "all" },
-    },
-    dataTable(1, 8, {
-      title: "",
+    }, "table.segment_summary");
+  const averageSegmentTable = (sectionIndex: number, order: number) =>
+    dataTable(sectionIndex, order, {
+      title: "Segment volume summary",
       columns: [
         "ช่วงโครงการ",
         "ดินตัด\n(ลบ.ม.)",
@@ -484,10 +541,9 @@ export function createDefaultFullCutFillData(): FullCutFillReportData {
       showTotals: true,
       sortable: false,
       style: "segment_volume",
-    }),
-    narrative(1, 9),
-    heading(1, 10, "2.4 การเปรียบเทียบผลระหว่างวิธีคำนวณ"),
-    dataTable(1, 11, {
+    }, "table.segment_volume_summary");
+  const methodComparisonTable = (sectionIndex: number, order: number) =>
+    dataTable(sectionIndex, order, {
       title: "",
       columns: [
         "รายการ",
@@ -501,30 +557,129 @@ export function createDefaultFullCutFillData(): FullCutFillReportData {
       showTotals: false,
       sortable: true,
       style: "method_comparison",
+    }, "table.method_comparison");
+  const section3Components = (() => {
+    const output: FullCutFillReportData["components"] = [];
+    let order = 0;
+    output.push(heading(2, order++, "3.1 ภาพรวมการกระจายพื้นที่ดินตัดและดินถม"));
+    output.push(narrative(2, order++));
+    output.push(
+      projectSummary(2, order++, "การกระจายงานดิน", "earthwork_distribution"),
+    );
+    output.push(projectSummary(2, order++, "ภาพรวมโครงการ", "project_overview"));
+    segmentRefs.forEach((_, index) => {
+      output.push(segmentKpiCards(order++, index));
+    });
+    output.push(
+      heading(
+        2,
+        order++,
+        "3.2 การวิเคราะห์ปริมาณงานดินและการเคลื่อนย้ายรายช่วง",
+      ),
+    );
+    segmentRefs.forEach((segment, index) => {
+      output.push(
+        heading(
+          2,
+          order++,
+          `3.2.${index * 2 + 1} ปริมาณดินตัด - ดินถมแยกตามกิโลเมตร ${segment.label}`,
+          3,
+        ),
+      );
+      output.push(stationTable(order++, index));
+      output.push(
+        heading(
+          2,
+          order++,
+          `3.2.${index * 2 + 2} กราฟการเคลื่อนย้ายมวลดิน โดย Mass Haul Diagram ${segment.label}`,
+          3,
+        ),
+      );
+      output.push(stationChart(order++, index));
+      output.push(stationTimeline(order++, index));
+    });
+    output.push(
+      heading(
+        2,
+        order++,
+        "3.3 สรุปการวิเคราะห์ปริมาณงานดินและการเคลื่อนย้ายรายช่วง",
+        3,
+      ),
+    );
+    output.push({
+      ...componentBase(sections[2].id, order++),
+      type: "haul_plan_table",
+      content: { segmentId: "", rowCount: 3 },
+    });
+    output.push({
+      ...componentBase(sections[2].id, order++),
+      type: "earthwork_balance_overview",
+      content: {
+        title: "ภาพรวมเชิงพื้นที่",
+        body: "",
+        cutLabel: "แหล่งดินตัดทั้งหมด",
+        fillLabel: "ความต้องการดินถมทั้งหมด",
+        netLabel: "ปริมาณดินส่วนเกินโดยประมาณ",
+      },
+    });
+    output.push(heading(2, order++, "3.4 ช่วงสถานีที่มีปริมาณงานดินสูง"));
+    output.push({
+      ...componentBase(sections[2].id, order++),
+      type: "ranked_interval_list",
+      content: { metric: "cut" },
+    });
+    output.push({
+      ...componentBase(sections[2].id, order++),
+      type: "ranked_interval_list",
+      content: { metric: "fill" },
+    });
+    return output;
+  })();
+  const components: FullCutFillReportData["components"] = [
+    projectSummary(0, 0, "1.1 ขอบเขตการสำรวจ", "survey_scope"),
+    heading(0, 1, "1.2 สรุปผลการวิเคราะห์ดินตัด - ดินถม"),
+    volumeSummary(0, 2, "average_end_area", "all"),
+    heading(0, 3, "1.2 สรุปผลการวิเคราะห์ดินตัด - ดินถม (ต่อ)"),
+    volumeSummary(0, 4, "surface_to_surface", "all"),
+    volumeSummary(0, 5, "both", "cut_fill"),
+    heading(0, 6, "1.3 ข้อค้นพบสำคัญจากการสำรวจ"),
+    finding(0, 7),
+    finding(0, 8),
+    finding(0, 9),
+    finding(0, 10),
+    heading(0, 11, "1.4 แนวทางการวางแผนและบริหารงานดิน"),
+    recommendation(0, 12),
+    recommendation(0, 13),
+    recommendation(0, 14),
+    recommendation(0, 15),
+    note(0, 16),
+    heading(1, 0, "2.1 ข้อมูลและหลักเกณฑ์ที่ใช้ในการคำนวณ"),
+    dataTable(1, 1, {
+      title: "ข้อมูลการสำรวจและการคำนวณ",
+      columns: ["รายการ", "รายละเอียด"],
+      rows: [],
+      totalsRow: ["", ""],
+      showTotals: false,
+      sortable: false,
+      style: "calculation_methodology",
+      methodologyVariant: "setup",
     }),
-    narrative(1, 12),
-    heading(1, 13, "2.5 ภาพถ่ายทางอากาศของโครงการ"),
-    imagePlaceholder(1, 14, "", 220),
-    heading(2, 0, "3.1 ภาพรวมการกระจายพื้นที่ดินตัดและดินถม"),
-    { ...componentBase(sections[2].id, 1), type: "mass_balance_summary", content: { segmentId: segmentPlaceholderId(0), heading: "สรุปการกระจายงานดิน", subheading: "", cutLabel: "Total cut volume", fillLabel: "Total fill volume", netLabel: "Net volume" } },
-    { ...componentBase(sections[2].id, 2), type: "mass_balance_summary", content: { segmentId: segmentPlaceholderId(1), heading: "สรุปการกระจายงานดิน", subheading: "", cutLabel: "Total cut volume", fillLabel: "Total fill volume", netLabel: "Net volume" } },
-    heading(2, 3, "3.2 การวิเคราะห์ปริมาณงานดินและการเคลื่อนย้ายรายช่วง"),
-    heading(2, 4, "3.2.1 ปริมาณดินตัด - ดินถมแยกตามกิโลเมตร ช่วงที่ 1", 3),
-    stationTable(5, 0),
-    heading(2, 6, "3.2.2 กราฟการเคลื่อนย้ายมวลดิน โดย Mass Haul Diagram ช่วงที่ 1", 3),
-    stationChart(7, 0),
-    stationTimeline(8, 0),
-    heading(2, 9, "3.2.3 ปริมาณดินตัด - ดินถมแยกตามกิโลเมตร ช่วงที่ 2", 3),
-    stationTable(10, 1),
-    heading(2, 11, "3.2.4 กราฟการเคลื่อนย้ายมวลดิน โดย Mass Haul Diagram ช่วงที่ 2", 3),
-    stationChart(12, 1),
-    stationTimeline(13, 1),
-    heading(2, 14, "3.2.5 สรุปการวิเคราะห์ปริมาณงานดินและการเคลื่อนย้ายรายช่วง", 3),
-    { ...componentBase(sections[2].id, 15), type: "haul_plan_table", content: { segmentId: "", rowCount: 3 } },
-    { ...componentBase(sections[2].id, 16), type: "earthwork_balance_overview", content: { title: "ภาพรวมเชิงพื้นที่", body: "", cutLabel: "แหล่งดินตัดทั้งหมด", fillLabel: "ความต้องการดินถมทั้งหมด", netLabel: "ปริมาณดินส่วนเกินโดยประมาณ" } },
-    heading(2, 17, "3.3 ช่วงสถานีที่มีปริมาณงานดินสูง"),
-    { ...componentBase(sections[2].id, 18), type: "ranked_interval_list", content: { metric: "cut" } },
-    { ...componentBase(sections[2].id, 19), type: "ranked_interval_list", content: { metric: "fill" } },
+    heading(1, 2, "2.2 ผลการคำนวณแบบ Surface to Surface"),
+    narrative(1, 3),
+    surfaceSegmentTable(1, 4),
+    pageBreak(1, 5),
+    heading(1, 6, "2.3 ผลการคำนวณแบบ Average End Area"),
+    narrative(1, 7),
+    note(1, 8),
+    averageSegmentTable(1, 9),
+    note(1, 10),
+    heading(1, 11, "2.4 การเปรียบเทียบผลระหว่างวิธีคำนวณ"),
+    methodComparisonTable(1, 12),
+    note(1, 13),
+    heading(1, 14, "2.5 ภาพถ่ายทางอากาศของโครงการ"),
+    figure(1, 15),
+    figure(1, 16),
+    ...section3Components,
     heading(3, 0, "4.1 ภาพรวมแนวคิดการเคลื่อนย้ายมวลดิน"),
     { ...componentBase(sections[3].id, 1), type: "earthwork_movement_flow", content: { cutTitle: "แหล่งดินตัด", cutDescription: "", movementTitle: "การเคลื่อนย้ายภายในโครงการ", movementDescription: "", fillTitle: "พื้นที่รับดินถม", fillDescription: "" } },
     { ...componentBase(sections[3].id, 2), type: "earthwork_balance_overview", content: { title: "ภาพรวมสมดุลมวลดิน", body: "", cutLabel: "แหล่งดินตัดทั้งหมด", fillLabel: "ความต้องการดินถมทั้งหมด", netLabel: "ปริมาณดินส่วนเกินโดยประมาณ" } },
@@ -593,9 +748,30 @@ export function createDefaultFullCutFillData(): FullCutFillReportData {
     sections,
     components,
     document: {
+      canvasInitialized: true,
       showHeader: true,
       showFooter: true,
       showPageNumbers: true,
+      headerPrimaryText: "",
+      headerSecondaryText: "",
+    },
+  };
+}
+
+/** Fresh report payload: untouched reports should show an unmarked blank canvas. */
+export function createDefaultFullCutFillData(): FullCutFillReportData {
+  return {
+    schemaVersion: 1,
+    facts: createEmptyFacts(),
+    sections: [],
+    components: [],
+    document: {
+      canvasInitialized: false,
+      showHeader: false,
+      showFooter: true,
+      showPageNumbers: false,
+      headerPrimaryText: "",
+      headerSecondaryText: "",
     },
   };
 }

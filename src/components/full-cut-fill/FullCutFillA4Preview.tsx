@@ -283,6 +283,7 @@ function CoverPage({
  */
 function A4InteriorFrame({
   facts,
+  document,
   chrome,
   pageLabel,
   contentRef,
@@ -293,6 +294,7 @@ function A4InteriorFrame({
   oversized = false,
 }: {
   facts: FullCutFillFacts;
+  document: FullCutFillReportData["document"];
   chrome: A4Chrome;
   pageLabel: string;
   sectionHeader: FullCutFillMeasuredSectionHeader | null;
@@ -322,6 +324,7 @@ function A4InteriorFrame({
         >
           <FullCutFillPageHeader
             facts={facts}
+            document={document}
             pageLabel={pageLabel}
             showPageNumber={chrome.showPageNumbers}
           />
@@ -510,6 +513,7 @@ function MeasuredInteriorPage({
   return (
     <A4InteriorFrame
       facts={data.facts}
+      document={data.document}
       chrome={page}
       pageLabel={String(page.pageNumber)}
       sectionHeader={page.sectionHeader}
@@ -588,6 +592,7 @@ function A4MeasurementSurface({
       >
         <A4InteriorFrame
           facts={data.facts}
+          document={data.document}
           chrome={chrome}
           pageLabel="Capacity probe"
           sectionHeader={null}
@@ -611,6 +616,7 @@ function A4MeasurementSurface({
       >
         <A4InteriorFrame
           facts={data.facts}
+          document={data.document}
           chrome={chrome}
           pageLabel="Fragment measurement"
           sectionHeader={null}

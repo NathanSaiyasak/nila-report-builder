@@ -16,6 +16,7 @@ import {
   updateFullCutFillReport as updateFullCutFillReportLocal,
   updateReport as updateReportLocal,
   updateReportStatus as updateReportStatusLocal,
+  updateReportDeadline as updateReportDeadlineLocal,
 } from "./report-storage";
 import type { FullCutFillReportData } from "./full-cut-fill/types";
 import { createDefaultFullCutFillData } from "./full-cut-fill/defaults";
@@ -61,6 +62,7 @@ interface ReportRow {
   user_id: string;
   report_type: string;
   status: unknown;
+  deadline_at: string | null;
   data: unknown;
   created_at: string;
   updated_at: string;
@@ -75,6 +77,7 @@ function rowToSavedReport(row: ReportRow): SavedReport | null {
     id: row.id,
     reportType: row.report_type,
     status: row.status,
+    deadlineAt: row.deadline_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     data: row.data,
@@ -354,6 +357,32 @@ export async function updateReportStatus(
     const { data, error } = await supabase
       .from("reports")
       .update({ status })
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .select("id")
+      .single();
+
+    if (error || !data) return false;
+
+    return data.id === id;
+  } catch {
+    return false;
+  }
+}
+
+export async function updateReportDeadline(
+  id: string,
+  deadlineAt: string | null,
+): Promise<boolean> {
+  try {
+    if (!isSupabaseConfigured()) {
+      return updateReportDeadlineLocal(id, deadlineAt);
+    }
+
+    const { supabase, user } = await requireUser();
+    const { data, error } = await supabase
+      .from("reports")
+      .update({ deadline_at: deadlineAt })
       .eq("id", id)
       .eq("user_id", user.id)
       .select("id")

@@ -221,7 +221,7 @@ export interface FullCutFillFacts {
   sourceDatasets: FullCutFillSourceDataset[];
   surveySetup: FullCutFillSurveySetup;
   surveySegments: FullCutFillSurveySegment[];
-  stationCalculationMethod: TruckTripVolumeMethod;
+  stationCalculationMethod: StationCalculationMethod;
   volumes: {
     averageEndArea: FullCutFillVolumeMethodResult;
     surfaceToSurface: FullCutFillVolumeMethodResult;
@@ -241,15 +241,20 @@ export interface FullCutFillSection {
   title: string;
   subtitle: string;
   intro: string;
+  /** Optional authored hex accent override for all themed content in this section. */
+  accentColor: string;
   visible: boolean;
   /** Mirror of array index after normalization. Array order is canonical. */
   order: number;
 }
 
 export interface FullCutFillDocumentSettings {
+  canvasInitialized: boolean;
   showHeader: boolean;
   showFooter: boolean;
   showPageNumbers: boolean;
+  headerPrimaryText: string;
+  headerSecondaryText: string;
 }
 
 export interface FullCutFillComponentBase {
@@ -418,6 +423,8 @@ export interface HaulPlanTableContent {
 export type TruckTripVolumeMethod =
   | "average_end_area"
   | "surface_to_surface";
+
+export type StationCalculationMethod = TruckTripVolumeMethod | "both";
 
 export interface TruckTripTableContent {
   truckType: string;

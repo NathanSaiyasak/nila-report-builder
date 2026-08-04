@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { CutFillReport } from "@/components/report/CutFillReport";
 import { ReportNotFound } from "@/components/report/ReportNotFound";
+import { AppAlertDialog } from "@/components/ui/AppDialog";
 import type { ReportData } from "@/lib/report-data";
 import { exportReportPdf, getPdfFilename } from "@/lib/export-report-pdf";
 import {
@@ -85,7 +86,6 @@ function PreviewReportContent() {
           ? error.message
           : "PDF generation failed. Please try again.";
       setExportError(message);
-      window.alert(`Could not generate PDF: ${message}`);
     } finally {
       setExporting(false);
     }
@@ -119,6 +119,12 @@ function PreviewReportContent() {
 
   return (
     <div className="min-h-screen bg-[#F3F4F6]">
+      <AppAlertDialog
+        open={exportError.length > 0}
+        title="Could not generate PDF"
+        message={exportError}
+        onClose={() => setExportError("")}
+      />
       <div className="no-print sticky top-0 z-10 border-b border-[#E5E7EB] bg-white shadow-sm">
         <div className="mx-auto max-w-[1200px] px-6 py-4">
           <div className="flex flex-wrap items-center justify-between gap-4">

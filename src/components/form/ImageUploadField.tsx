@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { AppAlertDialog } from "@/components/ui/AppDialog";
 import {
   ACCEPTED_IMAGE_EXTENSIONS,
   isValidImageType,
@@ -23,12 +25,14 @@ export function ImageUploadField({
   previewClassName = "h-32 w-full",
   objectFit = "contain",
 }: ImageUploadFieldProps) {
+  const [warningMessage, setWarningMessage] = useState("");
+
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!isValidImageType(file)) {
-      alert("Please upload a PNG, JPG, or WebP image.");
+      setWarningMessage("Please upload a PNG, JPG, or WebP image.");
       e.target.value = "";
       return;
     }
@@ -37,13 +41,19 @@ export function ImageUploadField({
     if (dataUrl) {
       onChange(dataUrl);
     } else {
-      alert("Could not read the image. Please try another file.");
+      setWarningMessage("Could not read the image. Please try another file.");
     }
     e.target.value = "";
   }
 
   return (
     <div className="col-span-2">
+      <AppAlertDialog
+        open={warningMessage.length > 0}
+        title="Image upload"
+        message={warningMessage}
+        onClose={() => setWarningMessage("")}
+      />
       <span className="mb-1 block text-sm font-medium text-[#2B2B2B]">
         {label}
       </span>

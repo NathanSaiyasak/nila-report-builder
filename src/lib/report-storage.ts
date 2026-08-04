@@ -21,6 +21,7 @@ export type ReportStatus = "draft" | "ready" | "exported" | "needs_review";
 export interface SavedReportBase {
   id: string;
   status: ReportStatus;
+  deadlineAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -63,6 +64,7 @@ interface StoredReportRecord {
   id?: unknown;
   reportType?: unknown;
   status?: unknown;
+  deadlineAt?: unknown;
   createdAt?: unknown;
   updatedAt?: unknown;
   data?: unknown;
@@ -102,12 +104,14 @@ export function mapStoredReport(raw: StoredReportRecord): SavedReport | null {
     typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString();
   const updatedAt =
     typeof raw.updatedAt === "string" ? raw.updatedAt : createdAt;
+  const deadlineAt = typeof raw.deadlineAt === "string" ? raw.deadlineAt : null;
 
   if (reportType === "cut-fill") {
     return {
       id: raw.id,
       reportType: "cut-fill",
       status,
+      deadlineAt,
       createdAt,
       updatedAt,
       data: mergeReportData(
@@ -122,6 +126,7 @@ export function mapStoredReport(raw: StoredReportRecord): SavedReport | null {
     id: raw.id,
     reportType: "full_cut_fill",
     status,
+    deadlineAt,
     createdAt,
     updatedAt,
     data: normalizeFullCutFillData(raw.data),
@@ -182,6 +187,7 @@ function migrateLegacyReport(): void {
       id: generateId(),
       reportType: "cut-fill",
       status: "draft",
+      deadlineAt: null,
       createdAt: now,
       updatedAt: now,
       data,
@@ -231,6 +237,7 @@ export function createReport(
           id: generateId(),
           reportType: "full_cut_fill",
           status: "draft",
+          deadlineAt: null,
           createdAt: now,
           updatedAt: now,
           data: createDefaultFullCutFillData(),
@@ -239,6 +246,7 @@ export function createReport(
           id: generateId(),
           reportType: "cut-fill",
           status: "draft",
+          deadlineAt: null,
           createdAt: now,
           updatedAt: now,
           data: { ...DEFAULT_REPORT_DATA },
@@ -320,6 +328,24 @@ export function updateReportStatus(id: string, status: ReportStatus): boolean {
   return writeReports(reports);
 }
 
+export function updateReportDeadline(
+  id: string,
+  deadlineAt: string | null,
+): boolean {
+  migrateLegacyReport();
+  const reports = readMappedReports();
+  const index = reports.findIndex((r) => r.id === id);
+  if (index === -1) return false;
+
+  reports[index] = {
+    ...reports[index],
+    deadlineAt,
+    updatedAt: new Date().toISOString(),
+  } as SavedReport;
+
+  return writeReports(reports);
+}
+
 export function duplicateReport(id: string): SavedReport | null {
   migrateLegacyReport();
   const original = getReportById(id);
@@ -338,6 +364,7 @@ export function duplicateReport(id: string): SavedReport | null {
       id: generateId(),
       reportType: "cut-fill",
       status: "draft",
+      deadlineAt: original.deadlineAt,
       createdAt: now,
       updatedAt: now,
       data: copiedData,
@@ -354,6 +381,7 @@ export function duplicateReport(id: string): SavedReport | null {
       id: generateId(),
       reportType: "full_cut_fill",
       status: "draft",
+      deadlineAt: original.deadlineAt,
       createdAt: now,
       updatedAt: now,
       data: copiedData,

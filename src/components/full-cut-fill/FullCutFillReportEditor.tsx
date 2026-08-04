@@ -192,6 +192,9 @@ export function FullCutFillReportEditor({
   const factsPanelId = `${baseId}-panel-facts`;
   const bodyPanelId = `${baseId}-panel-body`;
   const validationIssues = buildValidationIssues(data);
+  const canvasInitialized = data.document.canvasInitialized;
+  const visibleActiveTab: EditorTab =
+    canvasInitialized || activeTab === "facts" ? activeTab : "facts";
   const saveStatus: ReportStatus =
     lifecycleStatus === "ready" || lifecycleStatus === "exported"
       ? "needs_review"
@@ -356,7 +359,7 @@ export function FullCutFillReportEditor({
   ) {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    const order: EditorTab[] = ["facts", "body"];
+    const order: EditorTab[] = canvasInitialized ? ["facts", "body"] : ["facts"];
     const index = order.indexOf(tab);
     const delta = event.key === "ArrowRight" ? 1 : -1;
     const next = order[(index + delta + order.length) % order.length];
@@ -520,46 +523,48 @@ export function FullCutFillReportEditor({
             aria-label="ส่วนแก้ไขรายงาน Cut & Fill"
             className="order-3 flex items-center gap-1 rounded-lg bg-white/10 p-1 lg:order-none lg:ml-2"
           >
-          <button
-            id={factsTabId}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "facts"}
-            aria-controls={factsPanelId}
-            tabIndex={activeTab === "facts" ? 0 : -1}
-            onClick={() => setActiveTab("facts")}
-            onKeyDown={(e) => handleTabKeyDown(e, "facts")}
-            className={
-              activeTab === "facts"
-                ? "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-md bg-white px-2.5 font-bold text-[#1B4F8A]"
-                : "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-md px-2.5 font-bold text-[#C7DBEF] hover:bg-white/10 hover:text-white"
-            }
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EEF4FB] text-[10px] font-black text-[#1B4F8A]">
-              1
-            </span>
-            ข้อมูลโครงการ
-          </button>
-          <button
-            id={bodyTabId}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "body"}
-            aria-controls={bodyPanelId}
-            tabIndex={activeTab === "body" ? 0 : -1}
-            onClick={() => setActiveTab("body")}
-            onKeyDown={(e) => handleTabKeyDown(e, "body")}
-            className={
-              activeTab === "body"
-                ? "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-md bg-white px-2.5 font-bold text-[#1B4F8A]"
-                : "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-md px-2.5 font-bold text-[#C7DBEF] hover:bg-white/10 hover:text-white"
-            }
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EEF4FB] text-[10px] font-black text-[#1B4F8A]">
-              2
-            </span>
-            ตัวสร้างรายงาน
-          </button>
+            <button
+              id={factsTabId}
+              type="button"
+              role="tab"
+              aria-selected={visibleActiveTab === "facts"}
+              aria-controls={factsPanelId}
+              tabIndex={visibleActiveTab === "facts" ? 0 : -1}
+              onClick={() => setActiveTab("facts")}
+              onKeyDown={(e) => handleTabKeyDown(e, "facts")}
+              className={
+                visibleActiveTab === "facts"
+                  ? "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-md bg-white px-2.5 font-bold text-[#1B4F8A]"
+                  : "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-md px-2.5 font-bold text-[#C7DBEF] hover:bg-white/10 hover:text-white"
+              }
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EEF4FB] text-[10px] font-black text-[#1B4F8A]">
+                1
+              </span>
+              ข้อมูลโครงการ
+            </button>
+            {canvasInitialized ? (
+              <button
+                id={bodyTabId}
+                type="button"
+                role="tab"
+                aria-selected={visibleActiveTab === "body"}
+                aria-controls={bodyPanelId}
+                tabIndex={visibleActiveTab === "body" ? 0 : -1}
+                onClick={() => setActiveTab("body")}
+                onKeyDown={(e) => handleTabKeyDown(e, "body")}
+                className={
+                  visibleActiveTab === "body"
+                    ? "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-md bg-white px-2.5 font-bold text-[#1B4F8A]"
+                    : "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-md px-2.5 font-bold text-[#C7DBEF] hover:bg-white/10 hover:text-white"
+                }
+              >
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EEF4FB] text-[10px] font-black text-[#1B4F8A]">
+                  2
+                </span>
+                ตัวสร้างรายงาน
+              </button>
+            ) : null}
           </div>
 
           <div className="ml-auto flex items-center gap-2">
@@ -595,31 +600,37 @@ export function FullCutFillReportEditor({
 
       <main
         className={`mx-auto min-h-0 w-full max-w-[1900px] flex-1 px-3 py-3 sm:px-5 ${
-          activeTab === "facts" ? "overflow-auto" : "overflow-hidden"
+          visibleActiveTab === "facts" ? "overflow-auto" : "overflow-hidden"
         }`}
       >
         <div
           id={factsPanelId}
           role="tabpanel"
           aria-labelledby={factsTabId}
-          hidden={activeTab !== "facts"}
+          hidden={visibleActiveTab !== "facts"}
         >
-          <FullCutFillFactsEditor data={data} onChange={applyDraft} />
-        </div>
-
-        <div
-          id={bodyPanelId}
-          role="tabpanel"
-          aria-labelledby={bodyTabId}
-          hidden={activeTab !== "body"}
-          className="h-full min-h-0"
-        >
-          <FullCutFillBodyEditor
+          <FullCutFillFactsEditor
             data={data}
             onChange={applyDraft}
-            canvasActions={canvasActions}
+            onCanvasReady={() => setActiveTab("body")}
           />
         </div>
+
+        {canvasInitialized ? (
+          <div
+            id={bodyPanelId}
+            role="tabpanel"
+            aria-labelledby={bodyTabId}
+            hidden={visibleActiveTab !== "body"}
+            className="h-full min-h-0"
+          >
+            <FullCutFillBodyEditor
+              data={data}
+              onChange={applyDraft}
+              canvasActions={canvasActions}
+            />
+          </div>
+        ) : null}
       </main>
 
       {saveError ? (

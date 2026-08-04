@@ -1379,13 +1379,15 @@ function FullCutFillComponentCard({
   const isFirst = index === 0;
   const isLast = index === totalCount - 1;
   const typeLabel = componentTypeLabel(component.type);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   function handleDelete() {
-    const confirmed = window.confirm(
-      `Delete “${name}”?\n\nThis component will be removed from the current report draft. This action will be saved only when you save the report.`,
-    );
-    if (!confirmed) return;
+    setDeleteDialogOpen(true);
+  }
+
+  function confirmDelete() {
     onChange((prev) => deleteFullCutFillComponent(prev, component.id));
+    setDeleteDialogOpen(false);
   }
 
   function moveWithinSection(delta: -1 | 1) {
@@ -1519,6 +1521,42 @@ function FullCutFillComponentCard({
           </span>
         </label>
       </div>
+      {deleteDialogOpen ? (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0F172A]/45 px-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`delete-component-${component.id}`}
+        >
+          <div className="w-full max-w-sm rounded-[8px] bg-white p-5 shadow-xl">
+            <h3
+              id={`delete-component-${component.id}`}
+              className="text-base font-bold text-[#1F2937]"
+            >
+              Delete component
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-[#64748B]">
+              &quot;{name}&quot; will be removed from this report draft.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteDialogOpen(false)}
+                className="rounded-[6px] border border-[#D1D5DB] bg-white px-4 py-2 text-sm font-bold text-[#334155] hover:bg-[#F8FAFC]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                className="rounded-[6px] border border-[#FCA5A5] bg-[#FEE2E2] px-4 py-2 text-sm font-bold text-[#B91C1C] hover:bg-[#FECACA]"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -2142,6 +2180,7 @@ export function FullCutFillComponentInspector({
   const components = componentsForSection(data, component.sectionId);
   const index = components.findIndex((item) => item.id === component.id);
   const name = componentDisplayName(component);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   function moveWithinSection(delta: -1 | 1) {
     if (index === -1) return;
@@ -2160,11 +2199,12 @@ export function FullCutFillComponentInspector({
       onDelete();
       return;
     }
-    const confirmed = window.confirm(
-      `Delete “${name}”?\n\nThis component will be removed from the current report draft.`,
-    );
-    if (!confirmed) return;
+    setDeleteDialogOpen(true);
+  }
+
+  function confirmDelete() {
     onChange((prev) => deleteFullCutFillComponent(prev, component.id));
+    setDeleteDialogOpen(false);
   }
 
   return (
@@ -2231,6 +2271,42 @@ export function FullCutFillComponentInspector({
           </button>
         </div>
       </div>
+      {deleteDialogOpen ? (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0F172A]/45 px-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`delete-inspector-component-${component.id}`}
+        >
+          <div className="w-full max-w-sm rounded-[8px] bg-white p-5 shadow-xl">
+            <h3
+              id={`delete-inspector-component-${component.id}`}
+              className="text-base font-bold text-[#1F2937]"
+            >
+              Delete widget
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-[#64748B]">
+              &quot;{name}&quot; will be removed from this report draft.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteDialogOpen(false)}
+                className="rounded-[6px] border border-[#D1D5DB] bg-white px-4 py-2 text-sm font-bold text-[#334155] hover:bg-[#F8FAFC]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                className="rounded-[6px] border border-[#FCA5A5] bg-[#FEE2E2] px-4 py-2 text-sm font-bold text-[#B91C1C] hover:bg-[#FECACA]"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </aside>
   );
 }
