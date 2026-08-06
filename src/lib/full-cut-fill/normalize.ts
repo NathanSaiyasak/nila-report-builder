@@ -162,6 +162,7 @@ const VOLUME_SUMMARY_METHODS: readonly VolumeSummaryMethods[] = [
   "average_end_area",
   "surface_to_surface",
   "both",
+  "boq_lidar_comparison",
 ];
 
 const FIGURE_DISPLAY_MODES: readonly FigureDisplayMode[] = ["full", "contain"];
@@ -531,10 +532,11 @@ function normalizeFacts(
       seenIds,
     ),
     stationCalculationMethod:
+      value.stationCalculationMethod === "average_end_area" ||
       value.stationCalculationMethod === "surface_to_surface" ||
       value.stationCalculationMethod === "both"
         ? value.stationCalculationMethod
-        : "average_end_area",
+        : "surface_to_surface",
     volumes: {
       averageEndArea: normalizeVolumeMethod(
         volumesRaw.averageEndArea,

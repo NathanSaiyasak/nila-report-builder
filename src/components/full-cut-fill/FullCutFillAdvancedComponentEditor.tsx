@@ -4,6 +4,7 @@ import { ImageUploadField } from "@/components/form/ImageUploadField";
 import type { FullCutFillDraftChange } from "@/components/full-cut-fill/FullCutFillFactsEditor";
 import { FullCutFillSelectField } from "@/components/full-cut-fill/FullCutFillSelect";
 import {
+  calculationMethodologyContent,
   detectCalculationMethodologyVariant,
 } from "@/lib/full-cut-fill/calculation-methodology";
 import {
@@ -23,7 +24,8 @@ import type {
   DataTableVisualStyle,
   FigureContent,
 } from "@/lib/full-cut-fill/types";
-import { useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState } from "react";
 
 type AdvancedComponent = Extract<
   FullCutFillComponent,
@@ -34,9 +36,61 @@ const inputClassName =
   "w-full min-w-0 rounded-[5px] border border-[#E5E7EB] px-3 py-2 text-xs text-[#2B2B2B] focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]";
 const labelClassName =
   "mb-1 block text-[11px] font-semibold leading-[1.3] text-[#2B2B2B]";
+const detailsSummaryClassName =
+  "flex h-9 cursor-pointer list-none items-center rounded-[5px] border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-[#2B2B2B] focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8] [&::-webkit-details-marker]:hidden";
+const compactPanelClassName =
+  "overflow-hidden rounded-[5px] border border-[#E5EAF0] bg-white";
+const compactSummaryClassName =
+  "flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 border-b border-[#EEF2F6] bg-[#FAFCFE] px-3 py-2 text-xs font-bold text-[#2B2B2B] focus:outline-none [&::-webkit-details-marker]:hidden";
+const compactActionButtonClassName =
+  "rounded-[5px] border border-[#D9E2EC] bg-white px-2 py-1 text-[10px] font-bold text-[#2A6BB5] hover:bg-[#F4F8FC]";
+
+function TrashIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      className={className}
+      fill="none"
+    >
+      <path
+        d="M3.5 5.5h13M8 5.5V4h4v1.5M6 7.5l.6 8h6.8l.6-8M8.5 9.5v4M11.5 9.5v4"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function WarningIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      className={className}
+      fill="none"
+    >
+      <path
+        d="M10 3.25 17 16H3L10 3.25Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M10 7.5v3.75M10 14h.01"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 export function FullCutFillAdvancedComponentEditor({
   component,
+  facts,
   surveySegments,
   onChange,
 }: {
@@ -51,7 +105,7 @@ export function FullCutFillAdvancedComponentEditor({
     case "station_table":
       return <StationTable component={component} onChange={onChange} />;
     case "data_table":
-      return <DataTable component={component} onChange={onChange} />;
+      return <DataTable component={component} facts={facts} onChange={onChange} />;
     case "segmented_timeline":
       return <Timeline component={component} surveySegments={surveySegments} onChange={onChange} />;
     case "interval_classification_table":
@@ -65,6 +119,120 @@ export function FullCutFillAdvancedComponentEditor({
 
 function defaultWidths(count: number): number[] {
   return Array.from({ length: count }, () => Number((100 / Math.max(1, count)).toFixed(1)));
+}
+
+function formatScrubberValue(value: number): string {
+  return Number(value.toFixed(1)).toString();
+}
+
+function ScrubbableNumberInput({
+  value,
+  min,
+  max,
+  onChange,
+  ariaLabel,
+}: {
+  value: number;
+  min: number;
+  max?: number;
+  onChange: (value: number) => void;
+  ariaLabel: string;
+}) {
+  const [draftState, setDraftState] = useState({
+    sourceValue: value,
+    text: formatScrubberValue(value),
+  });
+  const dragValueRef = useRef(value);
+  const lastClientXRef = useRef(0);
+  const displayValue = draftState.sourceValue === value
+    ? draftState.text
+    : formatScrubberValue(value);
+
+  function normalizeValue(nextValue: number): number {
+    const bounded = Math.min(max ?? Number.POSITIVE_INFINITY, Math.max(min, nextValue));
+    return Number(bounded.toFixed(1));
+  }
+
+  function commitDraft(nextDraftValue = displayValue) {
+    const parsed = Number(nextDraftValue);
+    const nextValue = normalizeValue(Number.isFinite(parsed) ? parsed : value);
+    onChange(nextValue);
+    setDraftState({ sourceValue: nextValue, text: formatScrubberValue(nextValue) });
+  }
+
+  function startDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    dragValueRef.current = value;
+    lastClientXRef.current = event.clientX;
+
+    const applyDragDelta = (movementX: number) => {
+      if (movementX === 0) return;
+
+      const nextValue = normalizeValue(dragValueRef.current + movementX * 0.2);
+      dragValueRef.current = nextValue;
+      onChange(nextValue);
+      setDraftState({ sourceValue: nextValue, text: formatScrubberValue(nextValue) });
+    };
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      applyDragDelta(moveEvent.clientX - lastClientXRef.current);
+      lastClientXRef.current = moveEvent.clientX;
+    };
+
+    const stopDrag = () => {
+      document.removeEventListener("pointermove", handlePointerMove);
+      document.removeEventListener("pointerup", stopDrag);
+    };
+
+    document.addEventListener("pointermove", handlePointerMove);
+    document.addEventListener("pointerup", stopDrag, { once: true });
+  }
+
+  return (
+    <div className="flex h-8 w-full min-w-0 items-center overflow-hidden rounded-[5px] border border-[#E5E7EB] bg-white text-xs text-[#2B2B2B] focus-within:border-[#0869D8] focus-within:outline-none focus-within:ring-1 focus-within:ring-[#0869D8]">
+      <button
+        type="button"
+        onPointerDown={startDrag}
+        className="flex h-full w-7 shrink-0 cursor-ew-resize items-center justify-center border-r border-[#E5E7EB] text-[#2A6BB5] hover:bg-[#EEF6FC] focus:outline-none"
+        aria-label={`Drag left or right to adjust ${ariaLabel}`}
+        title="Drag left or right to adjust"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          className="h-3.5 w-3.5"
+          fill="none"
+        >
+          <path
+            d="M4 10h12M7 7l-3 3 3 3M13 7l3 3-3 3"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+      <input
+        type="text"
+        inputMode="decimal"
+        value={displayValue}
+        onChange={(event) => setDraftState({ sourceValue: value, text: event.target.value })}
+        onBlur={() => commitDraft()}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            commitDraft(event.currentTarget.value);
+            event.currentTarget.blur();
+          }
+          if (event.key === "Escape") {
+            setDraftState({ sourceValue: value, text: formatScrubberValue(value) });
+            event.currentTarget.blur();
+          }
+        }}
+        className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-right text-xs text-[#2B2B2B] outline-none"
+        aria-label={ariaLabel}
+      />
+    </div>
+  );
 }
 
 function TableSizingControls({
@@ -91,23 +259,54 @@ function TableSizingControls({
   const headerHeight = sizing?.headerHeightPx ?? 42;
   const rowHeight = sizing?.rowHeightPx ?? 30;
   const decimalPlaces = sizing?.decimalPlaces ?? 2;
+  const useLinkedTwoColumnBodyWidths = !showHeaderControls && columnLabels.length === 2;
+  const bodyWidthControls = useLinkedTwoColumnBodyWidths
+    ? columnLabels.slice(0, 1)
+    : columnLabels;
   const updateWidth = (
     key: "columnWidthsPercent" | "headerColumnWidthsPercent",
     index: number,
-    value: string,
+    value: number,
   ) => {
     const current = key === "columnWidthsPercent" ? columnWidths : headerColumnWidths;
     const next = [...current];
     next[index] = Math.max(6, Number(value) || 6);
     onChange({ ...sizing, [key]: next });
   };
+  const updateBodyWidth = (index: number, value: number) => {
+    if (useLinkedTwoColumnBodyWidths) {
+      const firstWidth = Math.min(94, Math.max(6, Number(value) || 6));
+      onChange({
+        ...sizing,
+        columnWidthsPercent: [firstWidth, Number((100 - firstWidth).toFixed(1))],
+      });
+      return;
+    }
+    updateWidth("columnWidthsPercent", index, value);
+  };
+  const bodyWidthControlRows = (
+    <div className="grid gap-2 rounded-[5px] border border-[#EEF2F6] bg-[#FAFCFE] p-3">
+      {bodyWidthControls.map((label, index) => (
+        <label key={`body-${label}-${index}`} className="grid grid-cols-[1fr_96px] items-center gap-2">
+          <span className="truncate text-xs text-[#5F6E65]">{label}</span>
+          <ScrubbableNumberInput
+            value={columnWidths[index]}
+            min={6}
+            max={useLinkedTwoColumnBodyWidths ? 94 : 100}
+            onChange={(nextValue) => updateBodyWidth(index, nextValue)}
+            ariaLabel={`${label} body column width`}
+          />
+        </label>
+      ))}
+    </div>
+  );
 
   return (
     <section className="col-span-full space-y-3 rounded-[5px] border border-[#E5E7EB] bg-white p-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-[13px] font-bold text-[#2B2B2B]">Table sizing</p>
-          <p className="mt-0.5 text-[10px] leading-relaxed text-[#6B7280]">
+          <p className="mt-0.5 text-[10px] leading-snug text-[#6B7280]">
             Adjust row height and optional column proportions.
           </p>
         </div>
@@ -141,63 +340,69 @@ function TableSizingControls({
         {showHeaderControls ? (
           <label className="block">
             <span className={labelClassName}>Header height (px)</span>
-            <input
-              type="number"
+            <ScrubbableNumberInput
+              value={headerHeight}
               min={24}
               max={96}
-              value={headerHeight}
-              onChange={(event) =>
+              onChange={(nextValue) =>
                 onChange({
                   ...sizing,
-                  headerHeightPx: Math.min(96, Math.max(24, Number(event.target.value) || 24)),
+                  headerHeightPx: nextValue,
                 })
               }
-              className={inputClassName}
+              ariaLabel="Header height"
             />
           </label>
         ) : null}
         <label className="block">
           <span className={labelClassName}>Body row height (px)</span>
-          <input
-            type="number"
+          <ScrubbableNumberInput
+            value={rowHeight}
             min={22}
             max={72}
-            value={rowHeight}
-            onChange={(event) =>
+            onChange={(nextValue) =>
               onChange({
                 ...sizing,
-                rowHeightPx: Math.min(72, Math.max(22, Number(event.target.value) || 22)),
+                rowHeightPx: nextValue,
               })
             }
-            className={inputClassName}
+            ariaLabel="Body row height"
           />
         </label>
       </div>
       {showColumnWidthControls ? (
-        <details className="rounded-[5px] border border-[#EEF2F6] bg-[#FAFCFE]">
-          <summary className="cursor-pointer px-3 py-2 text-[11px] font-bold text-[#2B2B2B]">
-            Body column widths (%)
-          </summary>
-          <div className="grid gap-2 border-t border-[#EEF2F6] p-3">
-            {columnLabels.map((label, index) => (
-              <label key={`body-${label}-${index}`} className="grid grid-cols-[1fr_76px] items-center gap-2">
-                <span className="truncate text-xs text-[#5F6E65]">{label}</span>
-                <input type="number" min={6} value={Number(columnWidths[index].toFixed(1))} onChange={(event) => updateWidth("columnWidthsPercent", index, event.target.value)} className={inputClassName} />
-              </label>
-            ))}
+        bodyWidthControls.length === 1 ? (
+          <div className="space-y-2">
+            <p className={labelClassName}>Body column widths (%)</p>
+            {bodyWidthControlRows}
           </div>
-        </details>
+        ) : (
+          <details>
+            <summary className={detailsSummaryClassName}>
+              Body column widths (%)
+            </summary>
+            <div className="mt-2">
+              {bodyWidthControlRows}
+            </div>
+          </details>
+        )
       ) : null}
       {showHeaderControls && showColumnWidthControls ? (
-        <details className="rounded-[5px] border border-[#EEF2F6] bg-[#FAFCFE]">
-          <summary className="cursor-pointer px-3 py-2 text-[11px] font-bold text-[#2B2B2B]">
+        <details>
+          <summary className={detailsSummaryClassName}>
             Header column widths (%)
           </summary>
-          <div className="grid gap-2 border-t border-[#EEF2F6] p-3">
+          <div className="mt-2 grid gap-2 rounded-[5px] border border-[#EEF2F6] bg-[#FAFCFE] p-3">
             {columnLabels.map((label, index) => (
-              <label key={`header-${label}-${index}`} className="grid grid-cols-[1fr_76px] items-center gap-2">
+              <label key={`header-${label}-${index}`} className="grid grid-cols-[1fr_96px] items-center gap-2">
                 <span className="truncate text-xs text-[#5F6E65]">{label}</span>
-                <input type="number" min={6} value={Number(headerColumnWidths[index].toFixed(1))} onChange={(event) => updateWidth("headerColumnWidthsPercent", index, event.target.value)} className={inputClassName} />
+                <ScrubbableNumberInput
+                  value={headerColumnWidths[index]}
+                  min={6}
+                  max={100}
+                  onChange={(nextValue) => updateWidth("headerColumnWidthsPercent", index, nextValue)}
+                  ariaLabel={`${label} header column width`}
+                />
               </label>
             ))}
           </div>
@@ -280,6 +485,196 @@ function normalizeTableRows(rows: string[][], columnCount: number): string[][] {
   return rows.map((row) => normalizeTableRow(row, columnCount));
 }
 
+function formatTableNumber(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "—";
+  }
+  return value.toLocaleString("en-US", { maximumFractionDigits: 3 });
+}
+
+function finiteNumber(value: number | null | undefined): value is number {
+  return value !== null && value !== undefined && Number.isFinite(value);
+}
+
+function signedNetLabel(value: number | null): string {
+  if (!finiteNumber(value)) return "—";
+  if (value > 0) return `${formatTableNumber(value)} (Cut)`;
+  if (value < 0) return `${formatTableNumber(Math.abs(value))} (Fill)`;
+  return "Balanced";
+}
+
+function segmentTableLabel(
+  _segment: FullCutFillSurveySegment,
+  index: number,
+): string {
+  return `ช่วงสำรวจที่ ${index + 1}`;
+}
+
+function segmentVolumeTotals(segment: FullCutFillSurveySegment): {
+  cut: number | null;
+  fill: number | null;
+  net: number | null;
+} {
+  const lastPoint = segment.stationSeries.at(-1);
+  if (
+    lastPoint &&
+    (finiteNumber(lastPoint.cumCutM3) || finiteNumber(lastPoint.cumFillM3))
+  ) {
+    const cut = finiteNumber(lastPoint.cumCutM3)
+      ? Math.abs(lastPoint.cumCutM3)
+      : 0;
+    const fill = finiteNumber(lastPoint.cumFillM3)
+      ? Math.abs(lastPoint.cumFillM3)
+      : 0;
+    return { cut, fill, net: cut - fill };
+  }
+
+  let cut = 0;
+  let fill = 0;
+  let hasVolume = false;
+  for (const point of segment.stationSeries) {
+    if (finiteNumber(point.intervalCutM3)) {
+      cut += Math.abs(point.intervalCutM3);
+      hasVolume = true;
+    }
+    if (finiteNumber(point.intervalFillM3)) {
+      fill += Math.abs(point.intervalFillM3);
+      hasVolume = true;
+    }
+  }
+
+  return hasVolume
+    ? { cut, fill, net: cut - fill }
+    : { cut: null, fill: null, net: null };
+}
+
+function resolvedEditorTableContent(
+  component: Extract<AdvancedComponent, { type: "data_table" }>,
+  facts: FullCutFillFacts,
+): DataTableContent {
+  const methodologyVariant = detectCalculationMethodologyVariant(component.content);
+  if (methodologyVariant) {
+    return calculationMethodologyContent(
+      facts,
+      methodologyVariant,
+      component.content,
+    );
+  }
+
+  if (component.factBinding?.presetId === "table.segment_summary") {
+    const setup = facts.surveySetup;
+    const rows = facts.surveySegments.length > 0
+      ? facts.surveySegments.map((segment, index) => {
+          const totals = segmentVolumeTotals(segment);
+          return [
+            segmentTableLabel(segment, index),
+            setup.existingSurface || "—",
+            setup.designSurface || "—",
+            "—",
+            formatTableNumber(totals.cut),
+            formatTableNumber(totals.fill),
+            signedNetLabel(totals.net),
+          ];
+        })
+      : [
+          [
+            "รวมทั้งโครงการ",
+            setup.existingSurface || "—",
+            setup.designSurface || "—",
+            "—",
+            formatTableNumber(facts.volumes.surfaceToSurface.cutM3),
+            formatTableNumber(facts.volumes.surfaceToSurface.fillM3),
+            signedNetLabel(facts.volumes.surfaceToSurface.netM3),
+          ],
+        ];
+    const totals = rows.reduce(
+      (summary, row) => {
+        const cut = Number(row[4].replace(/,/g, ""));
+        const fill = Number(row[5].replace(/,/g, ""));
+        return {
+          cut: Number.isFinite(cut) ? summary.cut + cut : summary.cut,
+          fill: Number.isFinite(fill) ? summary.fill + fill : summary.fill,
+        };
+      },
+      { cut: 0, fill: 0 },
+    );
+    return {
+      ...component.content,
+      rows,
+      totalsRow: [
+        component.content.totalsRow[0] || "รวม",
+        "",
+        "",
+        "",
+        formatTableNumber(totals.cut),
+        formatTableNumber(totals.fill),
+        signedNetLabel(totals.cut - totals.fill),
+      ],
+    };
+  }
+
+  if (component.factBinding?.presetId === "table.segment_volume_summary") {
+    const rows = facts.surveySegments.length > 0
+      ? facts.surveySegments.map((segment, index) => {
+          const totals = segmentVolumeTotals(segment);
+          return [
+            segmentTableLabel(segment, index),
+            formatTableNumber(totals.cut),
+            formatTableNumber(totals.fill),
+            signedNetLabel(totals.net),
+          ];
+        })
+      : [
+          [
+            "รวมทั้งโครงการ",
+            formatTableNumber(facts.volumes.averageEndArea.cutM3),
+            formatTableNumber(facts.volumes.averageEndArea.fillM3),
+            signedNetLabel(facts.volumes.averageEndArea.netM3),
+          ],
+        ];
+    const totals = rows.reduce(
+      (summary, row) => {
+        const cut = Number(row[1].replace(/,/g, ""));
+        const fill = Number(row[2].replace(/,/g, ""));
+        return {
+          cut: Number.isFinite(cut) ? summary.cut + cut : summary.cut,
+          fill: Number.isFinite(fill) ? summary.fill + fill : summary.fill,
+        };
+      },
+      { cut: 0, fill: 0 },
+    );
+    return {
+      ...component.content,
+      rows,
+      totalsRow: [
+        component.content.totalsRow[0] || "สรุปปริมาตร",
+        formatTableNumber(totals.cut),
+        formatTableNumber(totals.fill),
+        signedNetLabel(totals.cut - totals.fill),
+      ],
+    };
+  }
+
+  return component.content;
+}
+
+function mergeEditableRows(
+  savedRows: string[][],
+  displayedRows: string[][],
+  columnCount: number,
+  preferDisplayedRows = false,
+): string[][] {
+  const saved = normalizeTableRows(savedRows, columnCount);
+  const displayed = normalizeTableRows(displayedRows, columnCount);
+  if (preferDisplayedRows) {
+    return saved.length > displayed.length
+      ? [...displayed, ...saved.slice(displayed.length)]
+      : displayed;
+  }
+  if (saved.length >= displayed.length) return saved;
+  return displayed.map((row, index) => saved[index] ?? row);
+}
+
 function StationTable({ component, onChange }: { component: Extract<AdvancedComponent, { type: "station_table" }>; onChange: FullCutFillDraftChange }) {
   const update = (content: Partial<typeof component.content>) => onChange((prev) => updateFullCutFillComponent(prev, component.id, "station_table", { content }));
   return (
@@ -298,8 +693,14 @@ function StationTable({ component, onChange }: { component: Extract<AdvancedComp
   );
 }
 
-function DataTable({ component, onChange }: { component: Extract<AdvancedComponent, { type: "data_table" }>; onChange: FullCutFillDraftChange }) {
+function DataTable({ component, facts, onChange }: { component: Extract<AdvancedComponent, { type: "data_table" }>; facts: FullCutFillFacts; onChange: FullCutFillDraftChange }) {
   const update = (content: Partial<typeof component.content>) => onChange((prev) => updateFullCutFillComponent(prev, component.id, "data_table", { content }));
+  const [pendingGuard, setPendingGuard] = useState<"columns" | "rows" | "totals" | null>(null);
+  const [unlockedEdits, setUnlockedEdits] = useState({
+    columns: false,
+    rows: false,
+    totals: false,
+  });
   const isHeaderless = usesHeaderlessKeyValueDataTable(component.content);
   const methodologyVariant = detectCalculationMethodologyVariant(component.content);
   const visualStyle = resolveDataTableVisualStyle(component.content);
@@ -309,9 +710,25 @@ function DataTable({ component, onChange }: { component: Extract<AdvancedCompone
   );
   const rawColumns = component.content.columns.length > 0 ? component.content.columns : ["Column 1"];
   const columns = isHeaderless ? rawColumns.slice(0, 2) : rawColumns;
-  const rows = normalizeTableRows(component.content.rows, columns.length);
-  const totalsRow = normalizeTableRow(component.content.totalsRow, columns.length);
+  const displayedContent = resolvedEditorTableContent(component, facts);
+  const rows = mergeEditableRows(
+    component.content.rows,
+    displayedContent.rows,
+    columns.length,
+    component.factBinding?.presetId === "table.segment_summary" ||
+      component.factBinding?.presetId === "table.segment_volume_summary",
+  );
+  const totalsRow = normalizeTableRow(
+    component.content.totalsRow.length > 0
+      ? component.content.totalsRow
+      : displayedContent.totalsRow,
+    columns.length,
+  );
   function updateColumn(index: number, value: string) {
+    if (!unlockedEdits.columns) {
+      setPendingGuard("columns");
+      return;
+    }
     update({
       columns: columns.map((column, columnIndex) => (columnIndex === index ? value : column)),
       rows,
@@ -319,6 +736,10 @@ function DataTable({ component, onChange }: { component: Extract<AdvancedCompone
     });
   }
   function addColumn() {
+    if (!unlockedEdits.columns) {
+      setPendingGuard("columns");
+      return;
+    }
     const nextColumns = [...columns, `Column ${columns.length + 1}`];
     update({
       columns: nextColumns,
@@ -328,6 +749,10 @@ function DataTable({ component, onChange }: { component: Extract<AdvancedCompone
   }
   function removeColumn(index: number) {
     if (columns.length <= 1) return;
+    if (!unlockedEdits.columns) {
+      setPendingGuard("columns");
+      return;
+    }
     const nextColumns = columns.filter((_, columnIndex) => columnIndex !== index);
     update({
       columns: nextColumns,
@@ -336,6 +761,10 @@ function DataTable({ component, onChange }: { component: Extract<AdvancedCompone
     });
   }
   function updateCell(rowIndex: number, columnIndex: number, value: string) {
+    if (!unlockedEdits.rows) {
+      setPendingGuard("rows");
+      return;
+    }
     update({
       rows: rows.map((row, currentRowIndex) =>
         currentRowIndex === rowIndex
@@ -345,22 +774,41 @@ function DataTable({ component, onChange }: { component: Extract<AdvancedCompone
     });
   }
   function addRow() {
+    if (!unlockedEdits.rows) {
+      setPendingGuard("rows");
+      return;
+    }
     update({ rows: [...rows, Array.from({ length: columns.length }, () => "")] });
   }
   function removeRow(index: number) {
+    if (!unlockedEdits.rows) {
+      setPendingGuard("rows");
+      return;
+    }
     update({ rows: rows.filter((_, rowIndex) => rowIndex !== index) });
   }
   function updateTotalCell(index: number, value: string) {
+    if (!unlockedEdits.totals) {
+      setPendingGuard("totals");
+      return;
+    }
     update({
       totalsRow: totalsRow.map((cell, columnIndex) => (columnIndex === index ? value : cell)),
     });
+  }
+  function requestGuardedEdit(area: "columns" | "rows" | "totals") {
+    if (!unlockedEdits[area]) {
+      setPendingGuard(area);
+      return false;
+    }
+    return true;
   }
   return (
     <div className="col-span-full grid w-full min-w-0 grid-cols-1 gap-3" style={{ gridColumn: "1 / -1" }}>
       <section className="space-y-3 rounded-[5px] border border-[#E5E7EB] bg-white p-3">
         <div>
           <p className="text-[13px] font-bold text-[#2B2B2B]">Table style</p>
-          <p className="mt-0.5 text-[10px] leading-relaxed text-[#6B7280]">
+          <p className="mt-0.5 text-[10px] leading-snug text-[#6B7280]">
             Choose the visual treatment independently from the table data.
           </p>
           <label className="mt-2 block">
@@ -387,10 +835,6 @@ function DataTable({ component, onChange }: { component: Extract<AdvancedCompone
                 </option>
               ))}
             </FullCutFillSelectField>
-            <span className="mt-1 block text-[10px] leading-relaxed text-[#6B7280]">
-              Only styles that fit this table&apos;s columns, totals, and data shape
-              are shown.
-            </span>
           </label>
         </div>
       </section>
@@ -404,115 +848,196 @@ function DataTable({ component, onChange }: { component: Extract<AdvancedCompone
         showHeaderControls={!isHeaderless}
         showColumnWidthControls={visualStyle !== "accuracy_badge_summary"}
       />
-      <section className="space-y-3 rounded-[5px] border border-[#E5E7EB] bg-white p-3">
-        {!methodologyVariant ? (
+      {!methodologyVariant ? (
+        <section className="space-y-3 rounded-[5px] border border-[#E5E7EB] bg-white p-3">
           <div>
-          <p className="text-[13px] font-bold text-[#2B2B2B]">Table content</p>
-          <p className="mt-0.5 text-[10px] leading-relaxed text-[#6B7280]">
-            Edit the visible title, column labels, and row values.
-          </p>
+            <p className="text-[13px] font-bold text-[#2B2B2B]">Table content</p>
+            <p className="mt-0.5 text-[10px] leading-snug text-[#6B7280]">
+              Edit the visible title, column labels, and row values.
+            </p>
           </div>
-        ) : null}
-        {!methodologyVariant ? (
-          <>
         <label className="block">
           <span className={labelClassName}>Table title</span>
           <input value={component.content.title} onChange={(e) => update({ title: e.target.value })} className={inputClassName} />
         </label>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className={labelClassName}>Columns</span>
+        <details className={compactPanelClassName}>
+          <summary className={compactSummaryClassName}>
+            <span>Columns</span>
             {!isHeaderless ? (
-              <button type="button" onClick={addColumn} className="rounded-[5px] border border-[#D9E2EC] px-2 py-1 text-[10px] font-bold text-[#2A6BB5] hover:bg-[#F4F8FC]">
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  addColumn();
+                }}
+                className={compactActionButtonClassName}
+              >
                 Add column
               </button>
             ) : null}
-          </div>
-          {isHeaderless ? (
-            <p className="text-[10px] leading-relaxed text-[#6B7280]">
-              This key/value table uses a fixed two-column layout because it has no visual header row.
-            </p>
-          ) : null}
-          <div className="grid gap-2">
+          </summary>
+          <div className="grid gap-2 p-3">
+            {isHeaderless ? (
+              <p className="text-[10px] leading-snug text-[#6B7280]">
+                This key/value table uses a fixed two-column layout because it has no visual header row.
+              </p>
+            ) : null}
             {columns.map((column, index) => (
               <div key={`column-${index}`} className="grid grid-cols-[1fr_auto] items-center gap-2">
                 <label className="block">
                   <span className="sr-only">Column {index + 1}</span>
-                  <input value={column} onChange={(event) => updateColumn(index, event.target.value)} className={inputClassName} />
+                  <input
+                    value={column}
+                    onFocus={(event) => {
+                      if (!requestGuardedEdit("columns")) event.currentTarget.blur();
+                    }}
+                    onChange={(event) => updateColumn(index, event.target.value)}
+                    className={inputClassName}
+                  />
                 </label>
                 {!isHeaderless ? (
                   <button
                     type="button"
                     onClick={() => removeColumn(index)}
                     disabled={columns.length <= 1}
-                    className="rounded-[5px] border border-[#F3B4B5] px-2 py-2 text-[10px] font-bold text-[#EF4B4D] disabled:cursor-not-allowed disabled:opacity-35"
+                    aria-label={`Delete column ${index + 1}`}
+                    title={`Delete column ${index + 1}`}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#F3B4B5] text-[#EF4B4D] disabled:cursor-not-allowed disabled:opacity-35"
                   >
-                    Delete
+                    <TrashIcon />
                   </button>
                 ) : null}
               </div>
             ))}
           </div>
-        </div>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className={labelClassName}>Rows</span>
-            <button type="button" onClick={addRow} className="rounded-[5px] border border-[#D9E2EC] px-2 py-1 text-[10px] font-bold text-[#2A6BB5] hover:bg-[#F4F8FC]">
+        </details>
+        <details className={compactPanelClassName}>
+          <summary className={compactSummaryClassName}>
+            <span>Rows</span>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                addRow();
+              }}
+              className={compactActionButtonClassName}
+            >
               Add row
             </button>
-          </div>
-          <div className="space-y-2">
+          </summary>
+          <div className="divide-y divide-[#EEF2F6]">
             {rows.map((row, rowIndex) => (
-              <div key={`row-${rowIndex}`} className="space-y-2 rounded-[5px] border border-[#EEF2F6] bg-[#FAFCFE] p-2">
-                <div className="flex items-center justify-between gap-2">
+              <div key={`row-${rowIndex}`} className="space-y-2 px-3 py-3">
+                <div className="flex items-center justify-between gap-2 rounded-[4px] bg-[#F8FAFC] px-2 py-1.5">
                   <span className="text-[11px] font-bold text-[#5F6E65]">Row {rowIndex + 1}</span>
                   <button type="button" onClick={() => removeRow(rowIndex)} className="text-[10px] font-bold text-[#EF4B4D]">
                     Delete
                   </button>
                 </div>
-                <div className="grid gap-2">
+                <div className="grid gap-2 sm:grid-cols-2">
                   {columns.map((column, columnIndex) => (
-                    <label key={`row-${rowIndex}-cell-${columnIndex}`} className="block">
+                    <label
+                      key={`row-${rowIndex}-cell-${columnIndex}`}
+                      className={columnIndex === 0 ? "block sm:col-span-2" : "block"}
+                    >
                       <span className={labelClassName}>{column || `Column ${columnIndex + 1}`}</span>
-                      <input value={row[columnIndex] ?? ""} onChange={(event) => updateCell(rowIndex, columnIndex, event.target.value)} className={inputClassName} />
+                      <input
+                        value={row[columnIndex] ?? ""}
+                        onFocus={(event) => {
+                          if (!requestGuardedEdit("rows")) event.currentTarget.blur();
+                        }}
+                        onChange={(event) => updateCell(rowIndex, columnIndex, event.target.value)}
+                        className={inputClassName}
+                      />
                     </label>
                   ))}
                 </div>
               </div>
             ))}
             {rows.length === 0 ? (
-              <p className="rounded-[5px] border border-dashed border-[#D9E2EC] px-3 py-2 text-xs text-[#6B7280]">
+              <p className="m-3 rounded-[5px] border border-dashed border-[#D9E2EC] px-3 py-2 text-xs text-[#6B7280]">
                 Add a row to start filling this table.
               </p>
             ) : null}
           </div>
-        </div>
+        </details>
         {!isHeaderless ? (
           <div className="space-y-2 rounded-[5px] border border-[#EEF2F6] bg-[#FAFCFE] p-3">
             <label className="flex items-start gap-2">
               <input type="checkbox" checked={component.content.showTotals} onChange={(e) => update({ showTotals: e.target.checked })} className="mt-0.5" />
               <span className="text-xs leading-relaxed text-[#2B2B2B]">Show totals row</span>
             </label>
-            <label className="flex items-start gap-2">
-              <input type="checkbox" checked={component.content.sortable} onChange={(e) => update({ sortable: e.target.checked })} className="mt-0.5" />
-              <span className="text-xs leading-relaxed text-[#2B2B2B]">Sortable in on-screen preview</span>
-            </label>
           </div>
         ) : null}
         {!isHeaderless && component.content.showTotals ? (
-          <div className="space-y-2 rounded-[5px] border border-[#EEF2F6] bg-white p-2">
-            <span className={labelClassName}>Totals row</span>
-            {columns.map((column, index) => (
-              <label key={`total-${index}`} className="block">
-                <span className={labelClassName}>{column || `Column ${index + 1}`}</span>
-                <input value={totalsRow[index] ?? ""} onChange={(event) => updateTotalCell(index, event.target.value)} className={inputClassName} />
-              </label>
-            ))}
+          <details className={compactPanelClassName}>
+            <summary className={compactSummaryClassName}>
+              <span>Totals row</span>
+            </summary>
+            <div className="grid gap-2 p-3 sm:grid-cols-2">
+              {columns.map((column, index) => (
+                <label
+                  key={`total-${index}`}
+                  className={index === 0 ? "block sm:col-span-2" : "block"}
+                >
+                  <span className={labelClassName}>{column || `Column ${index + 1}`}</span>
+                  <input
+                    value={totalsRow[index] ?? ""}
+                    onFocus={(event) => {
+                      if (!requestGuardedEdit("totals")) event.currentTarget.blur();
+                    }}
+                    onChange={(event) => updateTotalCell(index, event.target.value)}
+                    className={inputClassName}
+                  />
+                </label>
+              ))}
+            </div>
+          </details>
+        ) : null}
+        </section>
+      ) : null}
+      {pendingGuard ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/35 px-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-sm rounded-[7px] border border-[#E2E8F0] bg-white p-5 shadow-xl">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] border border-[#F6D585] bg-[#FFFBEB] text-[#B7791F]">
+                <WarningIcon />
+              </span>
+              <div>
+                <h3 className="text-sm font-bold text-[#172033]">
+                  Edit generated table values?
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-[#5F6E65]">
+                  These values may be used by the report layout. Continue only if you want to override the current {pendingGuard === "columns" ? "column setup" : pendingGuard === "rows" ? "row values" : "totals row"}.
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingGuard(null)}
+                className="rounded-[5px] border border-[#CBD5E1] bg-white px-3 py-2 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUnlockedEdits((current) =>
+                    pendingGuard ? { ...current, [pendingGuard]: true } : current,
+                  );
+                  setPendingGuard(null);
+                }}
+                className="rounded-[5px] border border-[#B7791F] bg-[#B7791F] px-3 py-2 text-xs font-bold text-white hover:bg-[#93610F]"
+              >
+                Continue editing
+              </button>
+            </div>
           </div>
-        ) : null}
-          </>
-        ) : null}
-      </section>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -546,7 +1071,7 @@ function IntervalClassificationTable({ component, surveySegments, onChange }: { 
           </option>
         ))}
       </FullCutFillSelectField>
-      <span className="mt-1 block text-[10px] leading-relaxed text-[#6B7280]">
+      <span className="mt-1 block text-[10px] leading-snug text-[#6B7280]">
         Automated from cumulative cut/fill station values in Facts.
       </span>
     </label>

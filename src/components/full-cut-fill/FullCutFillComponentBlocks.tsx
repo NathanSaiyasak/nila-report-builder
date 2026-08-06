@@ -81,6 +81,44 @@ function formatThaiNumber(
   return unit ? `${formatted} ${unit}` : formatted;
 }
 
+function formatThaiDistanceKm(value: number | null | undefined) {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "—";
+  }
+  return `${value.toLocaleString("en-US", {
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
+  })} กิโลเมตร`;
+}
+
+function getSurveySegmentDistanceKm(segment: FullCutFillSurveySegment) {
+  if (
+    segment.distanceKm !== null &&
+    Number.isFinite(segment.distanceKm) &&
+    segment.distanceKm > 0
+  ) {
+    return segment.distanceKm;
+  }
+  const startMeters = parseStationMeters(segment.startStation);
+  const endMeters = parseStationMeters(segment.endStation);
+  if (startMeters === null || endMeters === null || endMeters <= startMeters) {
+    return 0;
+  }
+  return (endMeters - startMeters) / 1000;
+}
+
+function getSurveyTotalDistanceKm(segments: FullCutFillSurveySegment[]) {
+  const total = segments.reduce(
+    (sum, segment) => sum + getSurveySegmentDistanceKm(segment),
+    0,
+  );
+  return total > 0 ? Number(total.toFixed(3)) : null;
+}
+
+function removeStationRangeText(value: string) {
+  return value.replace(/\s*กม\.[\s\S]*$/u, "").trim();
+}
+
 function finiteNumber(value: number | null | undefined): value is number {
   return value !== null && value !== undefined && Number.isFinite(value);
 }
@@ -265,30 +303,79 @@ function detailedSegmentTableContent(
   };
 }
 
-function resolveDataTableContent(
+function normalizeTableRow(row: string[], columnCount: number): string[] {
+  return Array.from({ length: columnCount }, (_, index) => row[index] ?? "");
+}
+
+function mergeManualDataTableContent(
+  manual: GenericDataTableContent,
+  generated: GenericDataTableContent,
+  preferGeneratedRows = false,
+): GenericDataTableContent {
+  const columnCount = Math.max(1, manual.columns.length || generated.columns.length);
+  const manualRows = manual.rows.map((row) => normalizeTableRow(row, columnCount));
+  const generatedRows = generated.rows.map((row) =>
+    normalizeTableRow(row, columnCount),
+  );
+  const rows = preferGeneratedRows
+    ? manualRows.length > generatedRows.length
+      ? [...generatedRows, ...manualRows.slice(generatedRows.length)]
+      : generatedRows
+    : manualRows.length >= generatedRows.length
+      ? manualRows
+      : generatedRows.map((row, index) => manualRows[index] ?? row);
+
+  return {
+    ...generated,
+    ...manual,
+    columns: manual.columns.length > 0 ? manual.columns : generated.columns,
+    rows,
+    totalsRow:
+      manual.totalsRow.length > 0
+        ? normalizeTableRow(manual.totalsRow, columnCount)
+        : normalizeTableRow(generated.totalsRow, columnCount),
+  };
+}
+
+export function resolveDataTableContent(
   component: Extract<FullCutFillComponent, { type: "data_table" }>,
   facts: FullCutFillFacts,
 ): GenericDataTableContent {
+  const useManualContent =
+    component.factBinding?.mode === "manual" ||
+    component.factBinding?.mode === "customized";
   const methodologyVariant = detectCalculationMethodologyVariant(
     component.content,
   );
   if (methodologyVariant) {
-    return calculationMethodologyContent(
+    const generated = calculationMethodologyContent(
       facts,
       methodologyVariant,
       component.content,
     );
+    return useManualContent
+      ? mergeManualDataTableContent(component.content, generated)
+      : generated;
   }
 
   const presetId = component.factBinding?.presetId;
   if (presetId === "table.calculation_summary") {
-    return calculationSummaryTableContent(facts, component.content);
+    const generated = calculationSummaryTableContent(facts, component.content);
+    return useManualContent
+      ? mergeManualDataTableContent(component.content, generated)
+      : generated;
   }
   if (presetId === "table.segment_volume_summary") {
-    return segmentVolumeSummaryTableContent(facts, component.content);
+    const generated = segmentVolumeSummaryTableContent(facts, component.content);
+    return useManualContent
+      ? mergeManualDataTableContent(component.content, generated, true)
+      : generated;
   }
   if (presetId === "table.segment_summary") {
-    return detailedSegmentTableContent(facts, component.content);
+    const generated = detailedSegmentTableContent(facts, component.content);
+    return useManualContent
+      ? mergeManualDataTableContent(component.content, generated, true)
+      : generated;
   }
 
   return component.content;
@@ -416,6 +503,18 @@ function VolumeMethodBlock({
     const override = binding?.overrides[`${overridePrefix}.${key}`];
     return typeof override === "number" ? override : fallback;
   };
+  const overrideString = (key: string, fallback: string) => {
+    const override = binding?.overrides[`${overridePrefix}.${key}`];
+    return typeof override === "string" ? override : fallback;
+  };
+  const heading = overrideString(
+    "heading",
+    `สำรวจโดยใช้วิธี ${title} ในระยะ 25 เมตร`,
+  );
+  const note = overrideString(
+    "note",
+    "ปริมาณที่แสดงได้รวมถนนตลอดช่วงสำรวจ",
+  );
   const resolved = {
     ...value,
     cutM3: overrideNumber("cutM3", value.cutM3),
@@ -467,7 +566,7 @@ function VolumeMethodBlock({
   return (
     <section className="border border-[color-mix(in_srgb,var(--fcf-accent,#00813C)_40%,white)] bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_10%,white)] p-3">
       <h4 className="text-[13px] font-bold text-[#2E3431]">
-        สำรวจโดยใช้วิธี {title} ในระยะ 25 เมตร
+        {heading}
       </h4>
       <dl
         className="mt-3 grid gap-2"
@@ -495,7 +594,7 @@ function VolumeMethodBlock({
       </dl>
       <p className="mt-3 text-[10px] text-[#4C5551]">
         <span className="font-bold">หมายเหตุ:</span>{" "}
-        ปริมาณที่แสดงได้รวมถนนตลอดช่วงสำรวจ
+        {note}
       </p>
     </section>
   );
@@ -814,6 +913,184 @@ function renderProjectTableValue(value: string): ReactNode {
   });
 }
 
+function ProjectSummaryBoqLidarComparisonView({
+  facts,
+  binding,
+}: {
+  facts: FullCutFillFacts;
+  binding?: ComponentFactBinding;
+}) {
+  const methodLabel =
+    facts.stationCalculationMethod === "surface_to_surface"
+      ? "Surface to Surface"
+      : "Average End Area";
+  const overrideString = (key: string, fallback: string) => {
+    const override = binding?.overrides[key];
+    return typeof override === "string" ? override : fallback;
+  };
+  const overrideNumber = (key: string, fallback: number | null) => {
+    const override = binding?.overrides[key];
+    return typeof override === "number" ? override : fallback;
+  };
+  const cutLidar =
+    overrideNumber(
+      "boqComparison.cut.lidarCutM3",
+      facts.boqComparison.cut.lidarCutM3 ??
+        (facts.stationCalculationMethod === "surface_to_surface"
+      ? facts.volumes.surfaceToSurface.cutM3
+          : facts.volumes.averageEndArea.cutM3),
+    );
+  const fillLidar =
+    overrideNumber(
+      "boqComparison.fill.lidarFillM3",
+      facts.boqComparison.fill.lidarFillM3 ??
+        (facts.stationCalculationMethod === "surface_to_surface"
+      ? facts.volumes.surfaceToSurface.fillM3
+          : facts.volumes.averageEndArea.fillM3),
+    );
+  const cutBoq = overrideNumber(
+    "boqComparison.cut.boqCutM3",
+    facts.boqComparison.cut.boqCutM3,
+  );
+  const fillBoq = overrideNumber(
+    "boqComparison.fill.boqFillM3",
+    facts.boqComparison.fill.boqFillM3,
+  );
+  const cutDifference =
+    cutLidar !== null && cutBoq !== null ? Math.abs(cutLidar - cutBoq) : null;
+  const fillDifference =
+    fillLidar !== null && fillBoq !== null
+      ? Math.abs(fillLidar - fillBoq)
+      : null;
+  const formatM3 = (value: number | null | undefined) =>
+    value === null || value === undefined || !Number.isFinite(value)
+      ? "—"
+      : `${value.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })} ลบ.ม.`;
+  const comparisonWord = (
+    lidar: number | null,
+    boq: number | null,
+  ): "มากกว่า" | "น้อยกว่า" | "เท่ากับ" | null => {
+    if (lidar === null || boq === null) return null;
+    if (lidar > boq) return "มากกว่า";
+    if (lidar < boq) return "น้อยกว่า";
+    return "เท่ากับ";
+  };
+  const comparisonNote = (
+    kind: "ตัด" | "ถม",
+    word: "มากกว่า" | "น้อยกว่า" | "เท่ากับ" | null,
+  ) => `ปริมาณดิน${kind}จากการคำนวณด้วย LiDAR ${word ?? "–"} สัญญา`;
+  const heading = overrideString(
+    "boqComparison.heading",
+    `เปรียบเทียบข้อมูลปริมาณดินจากการสำรวจด้วย LiDAR (โดยใช้วิธี ${methodLabel}) กับ BOQ`,
+  );
+  const formulaSections = [
+    {
+      id: "cut",
+      title: "ปริมาณดินตัด",
+      tone: "cut" as const,
+      leftLabel: "ปริมาณดินจาก LiDAR",
+      leftValue: cutLidar,
+      rightLabel: "ปริมาณดินจาก BOQ",
+      rightValue: cutBoq,
+      difference: cutDifference,
+      noteWord: comparisonWord(cutLidar, cutBoq),
+      noteKey: "boqComparison.cut.note",
+    },
+    {
+      id: "fill",
+      title: "ปริมาณดินถม",
+      tone: "fill" as const,
+      leftLabel: "ปริมาณดินจาก BOQ",
+      leftValue: fillBoq,
+      rightLabel: "ปริมาณดินจาก LiDAR",
+      rightValue: fillLidar,
+      difference: fillDifference,
+      noteWord: comparisonWord(fillLidar, fillBoq),
+      noteKey: "boqComparison.fill.note",
+    },
+  ];
+
+  return (
+    <div className="fcf-font-size-fixed border border-[#9BC7AD] bg-[#E8F5ED] px-3 py-3 text-[#1F2A27]">
+      <h4 className="text-[13px] font-bold leading-[18px] text-[#24322D]">
+        {renderInlineMarkdown(heading)}
+      </h4>
+      <div className="mt-3 space-y-4">
+        {formulaSections.map((section, index) => (
+          <div key={section.id}>
+            {index > 0 ? (
+              <div className="mb-4 border-t border-[#7EC59E]" />
+            ) : null}
+            <div
+              className={`rounded-[4px] bg-white px-3 py-1.5 text-center text-[11px] font-bold ${
+                section.tone === "cut" ? "text-[#F05A3D]" : "text-[#00813C]"
+              }`}
+            >
+              {section.title}
+            </div>
+            <div className="mt-3 grid grid-cols-[1fr_18px_1fr_18px_1fr] items-center gap-2">
+              <FormulaMetricCard
+                label={section.leftLabel}
+                value={formatM3(section.leftValue)}
+              />
+              <FormulaOperator operator="-" />
+              <FormulaMetricCard
+                label={section.rightLabel}
+                value={formatM3(section.rightValue)}
+              />
+              <FormulaOperator operator="=" />
+              <FormulaMetricCard
+                label="ส่วนต่างระหว่าง BOQ และ LiDAR"
+                value={formatM3(section.difference)}
+              />
+            </div>
+            <p className="mt-2 text-[10px] leading-[14px] text-[#24322D]">
+              <strong className="font-bold">หมายเหตุ:</strong>{" "}
+              {renderInlineMarkdown(
+                overrideString(
+                  section.noteKey,
+                  comparisonNote(
+                    section.id === "cut" ? "ตัด" : "ถม",
+                    section.noteWord,
+                  ),
+                ),
+              )}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FormulaMetricCard({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="min-h-[54px] rounded-[4px] bg-white px-3 py-2">
+      <p className="text-[10px] leading-[13px] text-[#24322D]">{label}</p>
+      <p className="mt-1 whitespace-nowrap text-[17px] font-bold leading-[21px] text-[#17242A]">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function FormulaOperator({ operator }: { operator: "-" | "=" }) {
+  return (
+    <div className="text-center text-[16px] font-bold leading-none text-[#24322D]">
+      {operator}
+    </div>
+  );
+}
+
 function ProjectSummaryView({
   facts,
   content,
@@ -836,6 +1113,9 @@ function ProjectSummaryView({
     const override = binding?.overrides[`project.${key}`];
     return typeof override === "number" ? override : fallback;
   };
+  const totalDistanceKm =
+    overrideNumber("totalDistanceKm", project.totalDistanceKm) ??
+    getSurveyTotalDistanceKm(surveySegments);
   const firstSegment = surveySegments[0];
   const lastSegment = surveySegments[surveySegments.length - 1];
   const stationIntervalCount = surveySegments.reduce(
@@ -843,13 +1123,16 @@ function ProjectSummaryView({
       total + Math.max(0, segment.stationSeries.length - 1),
     0,
   );
+  const formatProvince = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) return "";
+    return trimmed.startsWith("จ.") ? trimmed : `จ.${trimmed}`;
+  };
   const projectValue = [
     overrideString("projectName", project.projectName).trim(),
-    overrideString("highwayNumber", project.highwayNumber).trim()
-      ? `ทางหลวงหมายเลข ${overrideString("highwayNumber", project.highwayNumber).trim()}`
-      : "",
-    overrideString("routeName", project.routeName).trim(),
-    overrideString("province", project.province).trim(),
+    overrideString("highwayNumber", project.highwayNumber).trim(),
+    removeStationRangeText(overrideString("routeName", project.routeName)),
+    formatProvince(overrideString("province", project.province)),
   ]
     .filter(Boolean)
     .join("\n");
@@ -868,10 +1151,7 @@ function ProjectSummaryView({
     { label: "โครงการ", value: projectValue || "—" },
     {
       label: "ระยะทางรวม",
-      value: formatThaiNumber(
-        overrideNumber("totalDistanceKm", project.totalDistanceKm),
-        "กิโลเมตร",
-      ),
+      value: formatThaiDistanceKm(totalDistanceKm),
     },
     {
       label: "กิโลเมตร เริ่มต้น",
@@ -910,10 +1190,7 @@ function ProjectSummaryView({
     { label: "โครงการ", value: projectValue || "—" },
     {
       label: "ระยะทางรวม",
-      value: formatThaiNumber(
-        overrideNumber("totalDistanceKm", project.totalDistanceKm),
-        "กิโลเมตร",
-      ),
+      value: formatThaiDistanceKm(totalDistanceKm),
     },
     {
       label: "ช่วงสำรวจ",
@@ -949,11 +1226,9 @@ function ProjectSummaryView({
   ];
 
   const routeValue = [
-    overrideString("highwayNumber", project.highwayNumber).trim()
-      ? `ทางหลวงหมายเลข ${overrideString("highwayNumber", project.highwayNumber).trim()}`
-      : "",
-    overrideString("routeName", project.routeName).trim(),
-    overrideString("province", project.province).trim(),
+    overrideString("highwayNumber", project.highwayNumber).trim(),
+    removeStationRangeText(overrideString("routeName", project.routeName)),
+    formatProvince(overrideString("province", project.province)),
   ]
     .filter(Boolean)
     .join("\n");
@@ -988,10 +1263,7 @@ function ProjectSummaryView({
     })),
     {
       label: "ระยะทางรวม",
-      value: formatThaiNumber(
-        overrideNumber("totalDistanceKm", project.totalDistanceKm),
-        "กิโลเมตร",
-      ),
+      value: formatThaiDistanceKm(totalDistanceKm),
     },
     ...surveySegments.map((segment, index) => ({
       label: `ระยะคำนวณช่วงที่ ${index + 1}`,
@@ -1013,29 +1285,35 @@ function ProjectSummaryView({
         : overviewRows;
   const displayedFigures =
     content.variant === "earthwork_distribution"
-      ? surveySegments.map((segment, index) => {
-          const existing = content.figures.find(
-            (item) => item.segmentId === segment.id,
-          );
-          return (
-            existing ?? {
-              id: `empty-${segment.id}`,
-              segmentId: segment.id,
-              figure: {
-                assetId: "",
-                storagePath: "",
-                url: "",
-                alt: "",
-                caption: "",
-                figureLabel: segment.label || `ช่วงที่ ${index + 1}`,
-                credit: "",
-                displayMode: "contain" as const,
-                captionPlacement: "bottom" as const,
-                frameHeightMm: 58,
-              },
-            }
-          );
-        })
+      ? [
+          ...surveySegments.map((segment, index) => {
+            const existing = content.figures.find(
+              (item) => item.segmentId === segment.id,
+            );
+            return (
+              existing ?? {
+                id: `empty-${segment.id}`,
+                segmentId: segment.id,
+                figure: {
+                  assetId: "",
+                  storagePath: "",
+                  url: "",
+                  alt: "",
+                  caption: "",
+                  figureLabel: segment.label || `ช่วงที่ ${index + 1}`,
+                  credit: "",
+                  displayMode: "contain" as const,
+                  captionPlacement: "bottom" as const,
+                  frameHeightMm: 58,
+                },
+              }
+            );
+          }),
+          ...content.figures.filter(
+            (item) =>
+              !surveySegments.some((segment) => segment.id === item.segmentId),
+          ),
+        ]
       : content.figures;
   const displayedFigureHeightMm = displayedFigures.reduce(
     (total, item) => total + (item.figure.frameHeightMm ?? 58),
@@ -1110,12 +1388,14 @@ function ProjectSummaryView({
               const segment = surveySegments.find(
                 (candidate) => candidate.id === item.segmentId,
               );
+              const isGeneratedPlaceholder = item.id.startsWith("empty-");
               const figure = {
                 ...item.figure,
-                figureLabel:
-                  item.figure.figureLabel ||
-                  segment?.label ||
-                  `ช่วงที่ ${index + 1}`,
+                figureLabel: item.figure.figureLabel.trim()
+                  ? item.figure.figureLabel
+                  : isGeneratedPlaceholder
+                    ? segment?.label || `ช่วงที่ ${index + 1}`
+                    : "",
               };
               return (
                 <div
@@ -1165,6 +1445,11 @@ function VolumeSummaryView({
   binding?: ComponentFactBinding;
   layout: FullCutFillRenderLayout;
 }) {
+  if (methods === "boq_lidar_comparison") {
+    return (
+      <ProjectSummaryBoqLidarComparisonView facts={facts} binding={binding} />
+    );
+  }
   if (methods === "both") {
     return (
       <VolumeMethodComparison
@@ -1812,14 +2097,10 @@ function formatStationRange(startStation: string, endStation: string): string {
 }
 
 function segmentLabelWithRange(
-  segment: FullCutFillSurveySegment,
+  _segment: FullCutFillSurveySegment,
   index: number,
 ): string {
-  const label = segment.label.trim() || `ช่วงที่ ${index + 1}`;
-  return `${label}: กิโลเมตร ${formatStationRange(
-    segment.startStation,
-    segment.endStation,
-  )}`;
+  return `ช่วงสำรวจที่ ${index + 1}`;
 }
 
 function formatHaulMeters(value: number): string {

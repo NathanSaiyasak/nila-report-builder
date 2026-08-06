@@ -73,7 +73,7 @@ function formatStationLabel(value: string): string {
 
 function formatTableCell(value: string, columnLabel: string, decimalPlaces: number): string {
   const trimmed = value.trim();
-  if (!trimmed || trimmed === "—") return value;
+  if (!trimmed || trimmed === "—") return "–";
   if (/station|กิโลเมตร|กม\./i.test(columnLabel)) return formatStationLabel(trimmed);
   const numeric = Number(trimmed.replace(/,/g, ""));
   if (!Number.isFinite(numeric)) return value;
@@ -277,7 +277,7 @@ export function GenericDataTableView({ content }: { content: GenericDataTableCon
       })
     : content.rows;
   const columns = sizedColumns(content.columns.length, content.sizing?.columnWidthsPercent);
-  const headerColumns = sizedColumns(content.columns.length, content.sizing?.headerColumnWidthsPercent);
+  const headerColumns = columns;
   const headerHeight = tableSizingValue(content.sizing, "headerHeightPx", 34);
   const rowHeight = tableSizingValue(content.sizing, "rowHeightPx", 28);
   const decimalPlaces = tableDecimalPlaces(content.sizing);
@@ -300,7 +300,7 @@ export function GenericDataTableView({ content }: { content: GenericDataTableCon
           <tbody>
             {rows.map((row, rowIndex) => (
               <tr key={rowIndex} className="border-b border-[#D5D8D6]" style={{ height: rowHeight }}>
-                <th className="w-[47%] px-3 py-2 text-left font-bold text-[#2B2B2B]">
+                <th className="px-3 py-2 text-left font-bold text-[#2B2B2B]">
                   {renderInlineMarkdown(row[0] || "Label")}
                 </th>
                 <td className="px-3 py-2 text-[#2B2B2B]">
@@ -315,16 +315,16 @@ export function GenericDataTableView({ content }: { content: GenericDataTableCon
   }
   return (
     <div className="bg-white">
-      {content.title ? <h4 className="mb-3 text-sm font-extrabold text-[var(--fcf-accent,#145C3A)]">{renderInlineMarkdown(content.title)}</h4> : null}
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
+      {content.title ? <h4 className={`mb-3 ${isSegmentVolumeTable ? "text-center text-[13px]" : "text-sm"} font-extrabold text-[var(--fcf-accent,#145C3A)]`}>{renderInlineMarkdown(content.title)}</h4> : null}
+      <div className={isSegmentVolumeTable ? "overflow-hidden rounded-[5px] border border-[color-mix(in_srgb,var(--fcf-accent,#00813C)_30%,white)]" : "overflow-x-auto"}>
+        <table className={`w-full border-collapse ${isSegmentVolumeTable ? "text-[11px]" : "text-sm"}`}>
           <colgroup>
             {columns.map((width, index) => (
               <col key={index} style={{ width: `${width}%` }} />
             ))}
           </colgroup>
-          <thead><tr className={`border-b ${isMethodComparisonTable ? "border-[#D5D8D6] bg-white text-center" : `border-[color-mix(in_srgb,var(--fcf-accent,#647789)_60%,black)] ${isSegmentVolumeTable ? "bg-[color-mix(in_srgb,var(--fcf-accent,#647789)_30%,white)] text-center" : "bg-[color-mix(in_srgb,var(--fcf-accent,#647789)_22%,white)] text-left"}`}`}>
-            {content.columns.map((column, index) => <th key={`${column}-${index}`} style={{ height: headerHeight, width: `${headerColumns[index]}%` }} className={`whitespace-pre-line px-2 font-bold leading-tight text-[#2B2B2B] ${isMethodComparisonTable ? "border-r-0 py-2.5 text-[10px]" : `border-r border-[color-mix(in_srgb,var(--fcf-accent,#647789)_20%,white)] last:border-r-0 ${isSegmentVolumeTable ? "py-3 text-[11px]" : "py-2 text-[10px]"}`}`}>
+          <thead><tr className={`border-b ${isMethodComparisonTable ? "border-[#D5D8D6] bg-white text-center" : `border-[color-mix(in_srgb,var(--fcf-accent,#647789)_60%,black)] ${isSegmentVolumeTable ? "bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_16%,white)] text-center" : "bg-[color-mix(in_srgb,var(--fcf-accent,#647789)_22%,white)] text-left"}`}`}>
+            {content.columns.map((column, index) => <th key={`${column}-${index}`} style={{ height: headerHeight, width: `${headerColumns[index]}%` }} className={`whitespace-pre-line px-2 font-bold leading-tight text-[#2B2B2B] ${isMethodComparisonTable ? "border-r-0 py-2.5 text-[10px]" : `border-r border-[color-mix(in_srgb,var(--fcf-accent,#647789)_20%,white)] last:border-r-0 ${isSegmentVolumeTable ? "py-2.5 text-[10px] uppercase tracking-wide" : "py-2 text-[10px]"}`}`}>
               {content.sortable ? (
                 <button
                   type="button"
@@ -346,11 +346,11 @@ export function GenericDataTableView({ content }: { content: GenericDataTableCon
             </th>)}
           </tr></thead>
           <tbody>
-            {rows.map((row, rowIndex) => <tr key={rowIndex} style={{ height: rowHeight }} className={`border-b ${isMethodComparisonTable ? "border-[#D5D8D6] bg-white" : `border-[color-mix(in_srgb,var(--fcf-accent,#00813C)_20%,white)] ${isSegmentVolumeTable ? "bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_8%,white)]" : "bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_7%,white)]"}`}`}>
-              {content.columns.map((column, colIndex) => <td key={colIndex} className={`${(isMethodComparisonTable || (isSegmentVolumeTable && colIndex > 0)) ? "text-center" : ""} px-2 text-[11px] text-[#2B2B2B] ${isMethodComparisonTable ? "border-r-0 py-2" : `border-r border-[color-mix(in_srgb,var(--fcf-accent,#00813C)_18%,white)] last:border-r-0 ${isSegmentVolumeTable ? "py-3" : "py-2"}`}`}>{renderInlineMarkdown(formatTableCell(row[colIndex] || "—", column, decimalPlaces))}</td>)}
+            {rows.map((row, rowIndex) => <tr key={rowIndex} style={{ height: rowHeight }} className={`border-b ${isMethodComparisonTable ? "border-[#D5D8D6] bg-white" : `border-[color-mix(in_srgb,var(--fcf-accent,#00813C)_20%,white)] ${isSegmentVolumeTable ? rowIndex % 2 === 0 ? "bg-white" : "bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_5%,white)]" : "bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_7%,white)]"}`}`}>
+              {content.columns.map((column, colIndex) => <td key={colIndex} className={`${(isMethodComparisonTable || (isSegmentVolumeTable && colIndex > 0)) ? "text-center" : ""} px-2 text-[11px] text-[#2B2B2B] ${isMethodComparisonTable ? "border-r-0 py-2" : `border-r border-[color-mix(in_srgb,var(--fcf-accent,#00813C)_18%,white)] last:border-r-0 ${isSegmentVolumeTable ? "py-2.5 tabular-nums" : "py-2"}`}`}>{renderInlineMarkdown(formatTableCell(row[colIndex] || "—", column, decimalPlaces))}</td>)}
             </tr>)}
-            {content.showTotals ? <tr className="border-t-2 border-[var(--fcf-accent,#00813C)] bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_20%,white)] font-bold text-[#2B2B2B]">
-              {content.columns.map((column, colIndex) => <td key={colIndex} className={`${isSegmentVolumeTable ? "text-center" : ""} px-2 py-2`}>{renderInlineMarkdown(formatTableCell(content.totalsRow[colIndex] || (colIndex === 0 ? "Total" : "—"), column, decimalPlaces))}</td>)}
+            {content.showTotals ? <tr className={`border-t-2 border-[var(--fcf-accent,#00813C)] bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_20%,white)] font-bold text-[#2B2B2B] ${isSegmentVolumeTable ? "text-[11px]" : ""}`}>
+              {content.columns.map((column, colIndex) => <td key={colIndex} className={`${isSegmentVolumeTable ? "text-center tabular-nums" : ""} px-2 py-2`}>{renderInlineMarkdown(formatTableCell(content.totalsRow[colIndex] || (colIndex === 0 ? "Total" : "—"), column, decimalPlaces))}</td>)}
             </tr> : null}
           </tbody>
         </table>

@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { FullCutFillBodyEditor } from "@/components/full-cut-fill/FullCutFillBodyEditor";
+import { FullCutFillSelectField } from "@/components/full-cut-fill/FullCutFillSelect";
 import {
   FullCutFillFactsEditor,
   type FullCutFillDraftChange,
@@ -170,6 +171,9 @@ export function FullCutFillReportEditor({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [showValidation, setShowValidation] = useState(false);
+  const [confirmFactsChangesOpen, setConfirmFactsChangesOpen] =
+    useState(false);
+  const [factsDirtySinceCanvas, setFactsDirtySinceCanvas] = useState(false);
   const [lifecycleStatus, setLifecycleStatus] =
     useState<ReportStatus>(reportStatus);
   const [statusSaving, setStatusSaving] = useState(false);
@@ -231,6 +235,28 @@ export function FullCutFillReportEditor({
     currentDataRef.current = resolved;
     onChange(resolved);
     setAutosaveStatus("pending");
+  }
+
+  function applyFactsDraft(next: Parameters<FullCutFillDraftChange>[0]) {
+    applyDraft(next);
+    if (canvasInitialized) {
+      setFactsDirtySinceCanvas(true);
+    }
+  }
+
+  function requestTabChange(tab: EditorTab): boolean {
+    if (tab === "body" && canvasInitialized && factsDirtySinceCanvas) {
+      setConfirmFactsChangesOpen(true);
+      return false;
+    }
+    setActiveTab(tab);
+    return true;
+  }
+
+  function confirmFactsChangesAndOpenCanvas() {
+    setFactsDirtySinceCanvas(false);
+    setConfirmFactsChangesOpen(false);
+    setActiveTab("body");
   }
 
   useEffect(() => {
@@ -363,7 +389,8 @@ export function FullCutFillReportEditor({
     const index = order.indexOf(tab);
     const delta = event.key === "ArrowRight" ? 1 : -1;
     const next = order[(index + delta + order.length) % order.length];
-    setActiveTab(next);
+    const changed = requestTabChange(next);
+    if (!changed) return;
     const nextId = next === "facts" ? factsTabId : bodyTabId;
     requestAnimationFrame(() => {
       document.getElementById(nextId)?.focus();
@@ -464,6 +491,23 @@ export function FullCutFillReportEditor({
       )}
     </button>
   );
+  const lifecycleStatusControl = (
+    <FullCutFillSelectField
+      value={lifecycleStatus}
+      onChange={(event) =>
+        void handleLifecycleStatusChange(event.target.value as ReportStatus)
+      }
+      disabled={statusSaving}
+      aria-label="Status"
+      className="fcf-lifecycle-status-select h-8 w-40 rounded-[5px] border border-white/35 bg-white px-3 text-[12px] font-bold text-[#0F5132] shadow-sm outline-none transition hover:bg-[#F5FFF8] focus:ring-2 focus:ring-white/40"
+    >
+      {lifecycleStatusOptions.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </FullCutFillSelectField>
+  );
   const canvasActions = (
     <button
       type="button"
@@ -518,10 +562,11 @@ export function FullCutFillReportEditor({
             </div>
           </div>
 
+          <div className="ml-auto flex items-center gap-2">
           <div
             role="tablist"
             aria-label="ส่วนแก้ไขรายงาน Cut & Fill"
-            className="order-3 flex items-center gap-1 rounded-lg bg-white/10 p-1 lg:order-none lg:ml-2"
+            className="flex items-center gap-1 rounded-[5px] bg-white/10 p-1"
           >
             <button
               id={factsTabId}
@@ -530,12 +575,12 @@ export function FullCutFillReportEditor({
               aria-selected={visibleActiveTab === "facts"}
               aria-controls={factsPanelId}
               tabIndex={visibleActiveTab === "facts" ? 0 : -1}
-              onClick={() => setActiveTab("facts")}
+              onClick={() => requestTabChange("facts")}
               onKeyDown={(e) => handleTabKeyDown(e, "facts")}
               className={
                 visibleActiveTab === "facts"
-                  ? "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-md bg-white px-2.5 font-bold text-[#1B4F8A]"
-                  : "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-md px-2.5 font-bold text-[#C7DBEF] hover:bg-white/10 hover:text-white"
+                  ? "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-[4px] bg-white px-2.5 font-bold text-[#1B4F8A]"
+                  : "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-[4px] px-2.5 font-bold text-[#C7DBEF] hover:bg-white/10 hover:text-white"
               }
             >
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EEF4FB] text-[10px] font-black text-[#1B4F8A]">
@@ -551,12 +596,12 @@ export function FullCutFillReportEditor({
                 aria-selected={visibleActiveTab === "body"}
                 aria-controls={bodyPanelId}
                 tabIndex={visibleActiveTab === "body" ? 0 : -1}
-                onClick={() => setActiveTab("body")}
+                onClick={() => requestTabChange("body")}
                 onKeyDown={(e) => handleTabKeyDown(e, "body")}
                 className={
                   visibleActiveTab === "body"
-                    ? "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-md bg-white px-2.5 font-bold text-[#1B4F8A]"
-                    : "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-md px-2.5 font-bold text-[#C7DBEF] hover:bg-white/10 hover:text-white"
+                    ? "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-[4px] bg-white px-2.5 font-bold text-[#1B4F8A]"
+                    : "fcf-editor-workflow-tab flex h-8 items-center gap-1.5 rounded-[4px] px-2.5 font-bold text-[#C7DBEF] hover:bg-white/10 hover:text-white"
                 }
               >
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EEF4FB] text-[10px] font-black text-[#1B4F8A]">
@@ -566,34 +611,15 @@ export function FullCutFillReportEditor({
               </button>
             ) : null}
           </div>
-
-          <div className="ml-auto flex items-center gap-2">
-          <label className="flex h-9 items-center gap-2 rounded-lg bg-white/10 px-2 text-[11px] font-bold text-[#C7DBEF] ring-1 ring-white/10">
-            Status
-            <select
-              value={lifecycleStatus}
-              onChange={(event) =>
-                void handleLifecycleStatusChange(
-                  event.target.value as ReportStatus,
-                )
-              }
-              disabled={statusSaving}
-              className="h-6 rounded-md border border-white/10 bg-[#0D2E52] px-2 text-[11px] font-bold text-white outline-none disabled:opacity-60"
-            >
-              {lifecycleStatusOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
           {navbarSaveControl}
-          <Link
-            href={getFullCutFillPreviewPath(reportId)}
-            className="flex h-9 items-center rounded-lg bg-[#2A6BB5] px-4 text-xs font-bold text-white transition hover:bg-[#4A90D4]"
-          >
-            Preview A4 →
-          </Link>
+          {canvasInitialized ? (
+            <Link
+              href={getFullCutFillPreviewPath(reportId)}
+              className="flex h-9 items-center rounded-lg bg-[#2A6BB5] px-4 text-xs font-bold text-white transition hover:bg-[#4A90D4]"
+            >
+              Preview A4 →
+            </Link>
+          ) : null}
           </div>
         </div>
       </header>
@@ -611,8 +637,12 @@ export function FullCutFillReportEditor({
         >
           <FullCutFillFactsEditor
             data={data}
-            onChange={applyDraft}
-            onCanvasReady={() => setActiveTab("body")}
+            onChange={applyFactsDraft}
+            onCanvasReady={() => {
+              setFactsDirtySinceCanvas(false);
+              setActiveTab("body");
+            }}
+            lifecycleStatusControl={lifecycleStatusControl}
           />
         </div>
 
@@ -637,6 +667,44 @@ export function FullCutFillReportEditor({
         <p className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-[#7F1D1D] px-4 py-2 text-xs font-semibold text-white">
           {saveError}
         </p>
+      ) : null}
+
+      {confirmFactsChangesOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/35 px-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`${baseId}-facts-change-title`}
+            className="w-full max-w-md rounded-[8px] bg-white p-5 shadow-xl"
+          >
+            <h2
+              id={`${baseId}-facts-change-title`}
+              className="text-base font-bold text-[#172033]"
+            >
+              ยืนยันการเปลี่ยนข้อมูล
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
+              คุณแก้ไขข้อมูลหลังจากสร้าง Canvas แล้ว
+              หากกลับไปตัวสร้างรายงาน ระบบจะใช้ข้อมูลล่าสุดสำหรับการตรวจสอบและการประมวลผลต่อไป
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmFactsChangesOpen(false)}
+                className="rounded-[6px] border border-[#D7E3EE] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#334155] transition hover:bg-[#F8FAFC]"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={confirmFactsChangesAndOpenCanvas}
+                className="rounded-[6px] bg-[#00813C] px-3.5 py-1.5 text-sm font-bold text-white transition hover:bg-[#006D33]"
+              >
+                ยืนยันและไปต่อ
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {showValidation ? (

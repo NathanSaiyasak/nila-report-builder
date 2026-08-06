@@ -428,7 +428,8 @@ function normalizeTableSizing(
 function asVolumeMethods(value: unknown): VolumeSummaryMethods {
   return value === "average_end_area" ||
     value === "surface_to_surface" ||
-    value === "both"
+    value === "both" ||
+    value === "boq_lidar_comparison"
     ? value
     : "both";
 }

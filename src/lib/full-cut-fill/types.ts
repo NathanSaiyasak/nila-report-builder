@@ -67,7 +67,8 @@ export type FigureCaptionPlacement = "bottom" | "top_left";
 export type VolumeSummaryMethods =
   | "average_end_area"
   | "surface_to_surface"
-  | "both";
+  | "both"
+  | "boq_lidar_comparison";
 
 export type VolumeSummaryMetric =
   | "all"

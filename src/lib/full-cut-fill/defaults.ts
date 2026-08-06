@@ -203,7 +203,7 @@ export function createEmptyFacts(): FullCutFillFacts {
       calculationTruckVolume: "ประมาณ 14 ลบ.ม./เที่ยว",
     },
     surveySegments: [],
-    stationCalculationMethod: "average_end_area",
+    stationCalculationMethod: "surface_to_surface",
     volumes: {
       averageEndArea: createEmptyVolumeMethodResult(),
       surfaceToSurface: createEmptyVolumeMethodResult(),

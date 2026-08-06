@@ -11,7 +11,6 @@ import {
   getAllReports,
   isFullCutFillReport,
   isPreAnalysisReport,
-  updateReportDeadline,
   type NormalizedReportType,
   type ReportStatus,
   type SavedReport,
@@ -21,6 +20,8 @@ import {
   getReportPreviewPath,
   getReportTypeLabel,
 } from "@/lib/report-routes";
+import { createDefaultFullCutFillData } from "@/lib/full-cut-fill/defaults";
+import { normalizeFullCutFillData } from "@/lib/full-cut-fill/normalize";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { AppAlertDialog, AppConfirmDialog } from "@/components/ui/AppDialog";
 
@@ -28,8 +29,13 @@ const reportActionButtonStyle: CSSProperties = {
   fontFamily: "inherit",
   fontSize: 13,
   fontWeight: 700,
-  lineHeight: 1.1,
+  lineHeight: 1,
 };
+
+const REPORTS_PER_PAGE = 15;
+const EMPTY_FULL_CUT_FILL_DRAFT_SIGNATURE = JSON.stringify(
+  normalizeFullCutFillData(createDefaultFullCutFillData()),
+);
 
 const reportStatusCopy: Record<
   ReportStatus,
@@ -77,23 +83,17 @@ function getReportCardCopy(report: SavedReport): {
   };
 }
 
+function isUntouchedFullCutFillDraft(report: SavedReport): boolean {
+  return (
+    report.status === "draft" &&
+    isFullCutFillReport(report) &&
+    JSON.stringify(normalizeFullCutFillData(report.data)) ===
+      EMPTY_FULL_CUT_FILL_DRAFT_SIGNATURE
+  );
+}
+
 function dateOnly(value: Date): Date {
   return new Date(value.getFullYear(), value.getMonth(), value.getDate());
-}
-
-function deadlineToInputValue(deadlineAt: string | null): string {
-  if (!deadlineAt) return "";
-  const date = new Date(deadlineAt);
-  if (Number.isNaN(date.getTime())) return "";
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function inputValueToDeadline(value: string): string | null {
-  if (!value) return null;
-  return new Date(`${value}T17:00:00+07:00`).toISOString();
 }
 
 function formatDeadline(deadlineAt: string | null): string {
@@ -187,7 +187,7 @@ function CreateReportActions() {
               : "Cut & Fill Pre-Analysis"}
           </span>
           <span className="mt-1 block text-sm text-[#64748B]">
-            Fixed six-slide project assessment
+            Quick summary to evaluate cut-fill feasibility.
           </span>
         </span>
         <span className="text-lg text-[#2A6BB5] transition group-hover:translate-x-1">→</span>
@@ -196,7 +196,7 @@ function CreateReportActions() {
         type="button"
         onClick={() => void handleCreate("full_cut_fill")}
         disabled={busy}
-        className="group flex min-h-[128px] items-center gap-5 rounded-xl border border-[#1B4F8A] bg-[#0D2E52] p-5 text-left transition hover:bg-[#153C6A] disabled:cursor-not-allowed disabled:opacity-60"
+        className="group flex min-h-[128px] items-center gap-5 rounded-xl border border-[#0064E0] bg-[#0064E0] p-5 text-left transition hover:bg-[#0056C2] disabled:cursor-not-allowed disabled:opacity-60"
       >
         <span className="flex h-[72px] w-[112px] shrink-0 items-center justify-center rounded-lg bg-white">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -212,17 +212,25 @@ function CreateReportActions() {
               ? "Creating…"
               : "Full Cut & Fill Report"}
           </span>
-          <span className="mt-1 block text-sm text-[#ABCDEB]">
-            Detailed measured technical report
+          <span className="mt-1 block text-sm text-[#DCEBFF]">
+            Complete measured report for review and export.
           </span>
         </span>
-        <span className="text-lg text-[#7FB5DF] transition group-hover:translate-x-1">→</span>
+        <span className="text-lg text-white transition group-hover:translate-x-1">→</span>
       </button>
     </div>
   );
 }
 
-function ReportCard({
+function getReportCustomer(report: SavedReport): string {
+  if (isPreAnalysisReport(report)) {
+    return report.data.ownerName.trim() || report.data.contractorName.trim();
+  }
+  const project = report.data.facts.project;
+  return project.clientName.trim() || project.preparedBy.trim();
+}
+
+function ReportTableRow({
   report,
   onRefresh,
 }: {
@@ -232,10 +240,12 @@ function ReportCard({
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const card = getReportCardCopy(report);
+  const reportCopy = getReportCardCopy(report);
   const typeLabel = getReportTypeLabel(report);
   const editHref = getReportEditPath(report);
   const previewHref = getReportPreviewPath(report);
+  const canPreview =
+    isPreAnalysisReport(report) || report.data.document.canvasInitialized;
   const statusCopy = reportStatusCopy[report.status];
   const deadlineState = getDeadlineState(report.deadlineAt);
 
@@ -282,143 +292,147 @@ function ReportCard({
     }
   }
 
-  async function handleDeadlineChange(value: string) {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const ok = await updateReportDeadline(report.id, inputValueToDeadline(value));
-      if (ok) {
-        onRefresh();
-      } else {
-        setErrorMessage("Could not update deadline.");
-      }
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Could not update deadline.";
-      setErrorMessage(message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <article className="rounded-xl border border-[#D9E3EF] bg-white p-5 transition hover:border-[#ABCDEB]">
-      <AppAlertDialog
-        open={errorMessage.length > 0}
-        title="Report action failed"
-        message={errorMessage}
-        onClose={() => setErrorMessage("")}
-      />
-      <AppConfirmDialog
-        open={deleteDialogOpen}
-        title="Delete report"
-        message={`Delete "${card.title}"?\n\nThis cannot be undone.`}
-        confirmLabel="Delete"
-        danger
-        onCancel={() => setDeleteDialogOpen(false)}
-        onConfirm={() => void confirmDelete()}
-      />
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h3 className="line-clamp-2 text-lg font-bold leading-tight text-[#172033]">
-            {card.title}
-          </h3>
-          <p className="mt-3 line-clamp-2 text-sm font-medium text-[#2A6BB5]">
-            {card.subtitle}
-          </p>
-          <p className="mt-1 text-sm text-[#64748B]">{card.detail || "—"}</p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
+      <tr className="border-b border-[#E8EEF5] align-middle last:border-b-0 hover:bg-[#F8FBFF]">
+        <td className="min-w-[280px] px-4 py-4">
+          <AppAlertDialog
+            open={errorMessage.length > 0}
+            title="Report action failed"
+            message={errorMessage}
+            onClose={() => setErrorMessage("")}
+          />
+          <AppConfirmDialog
+            open={deleteDialogOpen}
+            title="Delete report"
+            message={`Delete "${reportCopy.title}"?\n\nThis cannot be undone.`}
+            confirmLabel="Delete"
+            danger
+            onCancel={() => setDeleteDialogOpen(false)}
+            onConfirm={() => void confirmDelete()}
+          />
+          <div className="flex flex-wrap items-start gap-2">
+            <span
+              className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                isFullCutFillReport(report)
+                  ? "bg-[#EEF4FB] text-[#1B4F8A]"
+                  : "bg-[#F1F5F9] text-[#475569]"
+              }`}
+            >
+              {typeLabel}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h4 className="line-clamp-2 text-sm font-extrabold leading-snug text-[#172033]">
+                {reportCopy.title}
+              </h4>
+              <p className="mt-1 line-clamp-2 text-xs font-semibold text-[#2A6BB5]">
+                {reportCopy.subtitle}
+              </p>
+            </div>
+          </div>
+        </td>
+        <td className="min-w-[130px] px-4 py-4">
           <span
-            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-              isFullCutFillReport(report)
-                ? "bg-[#EEF4FB] text-[#1B4F8A]"
-                : "bg-[#F1F5F9] text-[#475569]"
-            }`}
-          >
-            {typeLabel}
-          </span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${statusCopy.className}`}
+            className={`whitespace-nowrap rounded-full px-3 py-0.5 text-xs font-semibold ${statusCopy.className}`}
           >
             {statusCopy.label}
           </span>
-        </div>
-      </div>
-      <p className="mt-4 border-t border-[#E8EEF5] pt-3 text-xs text-[#94A3B8]">
-        Updated {formatReportDate(report.updatedAt)}
-      </p>
-
-      <dl className="mt-3 divide-y divide-[#E8EEF5] border-y border-[#E8EEF5] text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-          <dt className="font-bold uppercase text-[#64748B]">Report deadline</dt>
-          <dd className="flex items-center gap-2 font-semibold text-[#334155]">
+        </td>
+        <td className="min-w-[150px] px-4 py-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#334155]">
             <span>{formatDeadline(report.deadlineAt)}</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${deadlineState.className}`}
+            {report.deadlineAt && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${deadlineState.className}`}
+              >
+                {deadlineState.label}
+              </span>
+            )}
+          </div>
+        </td>
+        <td className="whitespace-nowrap px-4 py-4 text-xs font-medium text-[#64748B]">
+          {formatReportDate(report.updatedAt)}
+        </td>
+        <td className="min-w-[190px] px-4 py-4">
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+            <Link
+              href={editHref}
+              className="inline-flex h-8 min-w-[52px] items-center justify-center rounded-lg bg-[#1B4F8A] px-2.5 pt-px text-center text-white hover:bg-[#153C6A]"
+              style={reportActionButtonStyle}
             >
-              {deadlineState.label}
-            </span>
-          </dd>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-          <dt className="font-bold uppercase text-[#64748B]">Edit deadline</dt>
-          <dd className="flex min-w-[220px] flex-1 items-center gap-2 sm:max-w-[320px]">
-            <input
-              type="date"
-              value={deadlineToInputValue(report.deadlineAt)}
-              onChange={(event) => void handleDeadlineChange(event.target.value)}
-              disabled={busy}
-              aria-label={`Deadline for ${card.title}`}
-              className="h-8 min-w-0 flex-1 rounded-md border border-[#CBD5E1] bg-white px-2 text-xs font-semibold text-[#334155] outline-none focus:border-[#2A6BB5]"
-            />
+              Edit
+            </Link>
+            {canPreview ? (
+              <Link
+                href={previewHref}
+                title={`Preview ${reportCopy.title}`}
+                aria-label={`Preview ${reportCopy.title}`}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#CBD5E1] text-[#334155] hover:bg-[#F8FAFC]"
+              >
+                <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none">
+                  <path
+                    d="M2 8C3.4 5.6 5.4 4.4 8 4.4S12.6 5.6 14 8c-1.4 2.4-3.4 3.6-6 3.6S3.4 10.4 2 8Z"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M8 9.7A1.7 1.7 0 1 0 8 6.3a1.7 1.7 0 0 0 0 3.4Z"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                  />
+                </svg>
+              </Link>
+            ) : null}
             <button
               type="button"
-              onClick={() => void handleDeadlineChange("")}
-              disabled={busy || !report.deadlineAt}
-              className="h-8 rounded-md border border-[#D9E3EF] px-2 text-xs font-bold text-[#64748B] hover:bg-white disabled:opacity-40"
+              onClick={handleDuplicate}
+              disabled={busy}
+              title={`Duplicate ${reportCopy.title}`}
+              aria-label={`Duplicate ${reportCopy.title}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5E7EB] text-[#2B2B2B] hover:bg-[#F3F4F6] disabled:opacity-50"
             >
-              Clear
+              <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none">
+                <path
+                  d="M5.5 5.5V3.75A1.25 1.25 0 0 1 6.75 2.5h5.5a1.25 1.25 0 0 1 1.25 1.25v5.5a1.25 1.25 0 0 1-1.25 1.25H10.5"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M3.75 5.5h5.5a1.25 1.25 0 0 1 1.25 1.25v5.5a1.25 1.25 0 0 1-1.25 1.25h-5.5a1.25 1.25 0 0 1-1.25-1.25v-5.5A1.25 1.25 0 0 1 3.75 5.5Z"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </button>
-          </dd>
-        </div>
-      </dl>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Link
-          href={editHref}
-          className="inline-flex h-8 min-w-[52px] items-center justify-center rounded-lg bg-[#1B4F8A] px-2.5 text-center text-white hover:bg-[#153C6A]"
-          style={reportActionButtonStyle}
-        >
-          Edit
-        </Link>
-        <Link
-          href={previewHref}
-          className="inline-flex h-8 min-w-[70px] items-center justify-center rounded-lg border border-[#CBD5E1] px-2.5 text-center text-[#334155] hover:bg-[#F8FAFC]"
-          style={reportActionButtonStyle}
-        >
-          Preview
-        </Link>
-        <button
-          type="button"
-          onClick={handleDuplicate}
-          disabled={busy}
-          className="inline-flex h-8 min-w-[94px] items-center justify-center rounded-lg border border-[#E5E7EB] px-2.5 text-[#2B2B2B] hover:bg-[#F3F4F6] disabled:opacity-50"
-          style={reportActionButtonStyle}
-        >
-          Duplicate
-        </button>
-        <button
-          type="button"
-          onClick={handleDelete}
-          disabled={busy}
-          className="inline-flex h-8 min-w-[72px] items-center justify-center rounded-lg border border-[#EF4B4D]/30 px-2.5 text-[#EF4B4D] hover:bg-[#EF4B4D]/10 disabled:opacity-50"
-          style={reportActionButtonStyle}
-        >
-          Delete
-        </button>
-      </div>
-    </article>
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={busy}
+              title={`Delete ${reportCopy.title}`}
+              aria-label={`Delete ${reportCopy.title}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#EF4B4D]/30 text-[#EF4B4D] hover:bg-[#EF4B4D]/10 disabled:opacity-50"
+            >
+              <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none">
+                <path
+                  d="M3.5 4.5H12.5M6.5 2.5H9.5M5 4.5L5.5 13H10.5L11 4.5"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M7 7V10.5M9 7V10.5"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          </div>
+        </td>
+      </tr>
   );
 }
 
@@ -430,6 +444,7 @@ export function DashboardReportManager() {
   const [typeFilter, setTypeFilter] = useState<"all" | NormalizedReportType>(
     "all",
   );
+  const [page, setPage] = useState(1);
   const supabaseEnabled = isSupabaseConfigured();
 
   const refresh = useCallback(async () => {
@@ -460,7 +475,10 @@ export function DashboardReportManager() {
     );
   }
 
-  const filteredReports = reports.filter((report) => {
+  const visibleSavedReports = reports.filter(
+    (report) => !isUntouchedFullCutFillDraft(report),
+  );
+  const filteredReports = visibleSavedReports.filter((report) => {
     const typeMatches =
       typeFilter === "all" ||
       (typeFilter === "full_cut_fill"
@@ -471,7 +489,16 @@ export function DashboardReportManager() {
     const haystack = `${card.title} ${card.subtitle} ${card.detail}`.toLowerCase();
     return haystack.includes(search.trim().toLowerCase());
   });
-  const activeReports = reports.filter((report) => report.status !== "exported");
+  const totalPages = Math.max(1, Math.ceil(filteredReports.length / REPORTS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStartIndex = (currentPage - 1) * REPORTS_PER_PAGE;
+  const visibleReports = filteredReports.slice(
+    pageStartIndex,
+    pageStartIndex + REPORTS_PER_PAGE,
+  );
+  const showingStart = filteredReports.length === 0 ? 0 : pageStartIndex + 1;
+  const showingEnd = Math.min(pageStartIndex + REPORTS_PER_PAGE, filteredReports.length);
+  const activeReports = visibleSavedReports.filter((report) => report.status !== "exported");
   const today = dateOnly(new Date());
   const inSevenDays = new Date(today);
   inSevenDays.setDate(inSevenDays.getDate() + 7);
@@ -485,6 +512,9 @@ export function DashboardReportManager() {
     return deadline.getTime() >= today.getTime() && deadline.getTime() <= inSevenDays.getTime();
   }).length;
   const noDeadlineCount = activeReports.filter((report) => !report.deadlineAt).length;
+  const customerCount = new Set(
+    visibleSavedReports.map(getReportCustomer).filter((customer) => customer.length > 0),
+  ).size;
   const nextDeadlineReport = activeReports
     .filter((report) => report.deadlineAt)
     .sort(
@@ -492,42 +522,14 @@ export function DashboardReportManager() {
         new Date(a.deadlineAt ?? 0).getTime() -
         new Date(b.deadlineAt ?? 0).getTime(),
     )[0];
-  const reportGroups: Array<{
-    key: string;
-    title: string;
-    description: string;
-    reports: SavedReport[];
-  }> = [
-    {
-      key: "draft",
-      title: "Draft",
-      description: "Reports still being written or assembled.",
-      reports: filteredReports.filter((report) => report.status === "draft"),
-    },
-    {
-      key: "review",
-      title: "Ready for review",
-      description: "Reports ready to check before export, including items needing review.",
-      reports: filteredReports.filter(
-        (report) =>
-          report.status === "ready" || report.status === "needs_review",
-      ),
-    },
-    {
-      key: "history",
-      title: "History",
-      description: "Reports that have already been exported.",
-      reports: filteredReports.filter((report) => report.status === "exported"),
-    },
-  ];
-
   return (
     <div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {[
           ["เลยกำหนด", String(overdueCount), "Active reports past deadline", "#C2414B", "#FEF2F2", "!"],
           ["ครบกำหนด 7 วัน", String(dueSoonCount), "Due today through next 7 days", "#A16207", "#FFFBEB", "7"],
           ["ยังไม่กำหนดวัน", String(noDeadlineCount), "Active reports without deadline", "#475569", "#F1F5F9", "—"],
+          ["จำนวนลูกค้าทั้งหมด", String(customerCount), "Unique customers across reports", "#1D5630", "#EDFAF3", "☷"],
           [
             "Deadline ถัดไป",
             nextDeadlineReport ? formatDeadline(nextDeadlineReport.deadlineAt) : "—",
@@ -539,7 +541,7 @@ export function DashboardReportManager() {
         ].map(([label, value, detail, color, background, icon]) => (
           <div
             key={label}
-            className="rounded-xl border border-[#D9E3EF] bg-white p-4"
+            className="rounded-[10px] border border-[#D9E3EF] bg-white p-4"
           >
             <div
               className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg text-sm font-black"
@@ -558,7 +560,27 @@ export function DashboardReportManager() {
 
       <section className="mt-8 rounded-xl border border-[#D9E3EF] bg-white p-5">
         <div className="mb-4">
-          <p className="text-xs font-bold uppercase tracking-normal text-[#2A6BB5]">
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-normal text-[#2A6BB5]">
+            <span
+              aria-hidden="true"
+              className="flex h-6 w-6 items-center justify-center rounded-[6px] bg-[#EEF4FB] text-[#1B4F8A]"
+            >
+              <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none">
+                <path
+                  d="M4.5 2.5H11L13.5 5V13.5H4.5V2.5Z"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10.75 2.75V5.25H13.25M6.5 8H11.5M6.5 10.5H10"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
             Start a report
           </p>
           <h2 className="mt-1 text-base font-bold text-[#172033]">
@@ -569,38 +591,44 @@ export function DashboardReportManager() {
       </section>
 
       <section className="mt-9 border-t border-[#D4DEE9] pt-7">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-extrabold text-[#172033]">Saved Reports</h2>
+            <h2 className="text-lg font-extrabold text-[#172033]">All Reports</h2>
             <p className="mt-1 text-xs text-[#64748B]">
-              {filteredReports.length} of {reports.length} reports shown
+              Showing {showingStart}-{showingEnd} of {filteredReports.length} reports
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="search"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
               placeholder="Search reports..."
-              className="h-10 w-52 rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm outline-none focus:border-[#2A6BB5] focus:ring-2 focus:ring-[#D5E6F5]"
+              className="h-9 w-48 rounded-[8px] border border-[#CBD5E1] bg-white px-3 text-xs outline-none focus:border-[#2A6BB5] focus:ring-2 focus:ring-[#D5E6F5]"
+              style={{ fontSize: 12 }}
             />
             <div className="relative">
               <select
                 value={typeFilter}
-                onChange={(event) =>
-                  setTypeFilter(event.target.value as "all" | NormalizedReportType)
-                }
-                className="h-10 appearance-none rounded-lg border border-[#CBD5E1] bg-white pl-3 pr-12 text-sm text-[#475569] outline-none focus:border-[#2A6BB5]"
+                onChange={(event) => {
+                  setTypeFilter(event.target.value as "all" | NormalizedReportType);
+                  setPage(1);
+                }}
+                className="h-9 appearance-none rounded-[8px] border border-[#CBD5E1] bg-white pl-3 pr-10 text-xs text-[#475569] outline-none focus:border-[#2A6BB5]"
+                style={{ fontSize: 13 }}
               >
                 <option value="all">All types</option>
                 <option value="full_cut_fill">Full Cut & Fill</option>
                 <option value="pre_analysis">Pre-Analysis</option>
               </select>
-              <span className="pointer-events-none absolute right-4 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center text-[#64748B]">
+              <span className="pointer-events-none absolute right-3 top-1/2 flex h-3.5 w-3.5 -translate-y-1/2 items-center justify-center text-[#64748B]">
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 16 16"
-                  className="h-4 w-4"
+                  className="h-3.5 w-3.5"
                   fill="none"
                 >
                   <path
@@ -628,44 +656,61 @@ export function DashboardReportManager() {
               ▤
             </div>
             <p className="mt-4 text-sm font-bold text-[#334155]">
-              {reports.length === 0 ? "No saved reports yet" : "No matching reports"}
+              {visibleSavedReports.length === 0 ? "No saved reports yet" : "No matching reports"}
             </p>
             <p className="mt-1 text-xs text-[#64748B]">
-              {reports.length === 0
+              {visibleSavedReports.length === 0
                 ? "Choose a report type above to create the first draft."
                 : "Try a different search term or report type."}
             </p>
           </div>
         ) : (
-          <div className="mt-5 space-y-7">
-            {reportGroups
-              .filter((group) => group.reports.length > 0)
-              .map((group) => (
-                <div key={group.key}>
-                  <div className="mb-3 flex flex-wrap items-end justify-between gap-2 border-b border-[#D9E3EF] pb-2">
-                    <div>
-                      <h3 className="text-base font-bold text-[#172033]">
-                        {group.title}
-                      </h3>
-                      <p className="mt-0.5 text-xs text-[#64748B]">
-                        {group.description}
-                      </p>
-                    </div>
-                    <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-[#64748B] ring-1 ring-[#D9E3EF]">
-                      {group.reports.length}
-                    </span>
-                  </div>
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {group.reports.map((report) => (
-                      <ReportCard
-                        key={report.id}
-                        report={report}
-                        onRefresh={refresh}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
+          <div className="mt-5">
+            <div className="overflow-x-auto rounded-[10px] border border-[#D9E3EF] bg-white">
+              <table className="w-full border-collapse text-left">
+                <thead className="bg-[#F8FAFC] text-[11px] font-extrabold uppercase text-[#64748B]">
+                  <tr>
+                    <th className="px-4 py-3">Report</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Deadline</th>
+                    <th className="px-4 py-3">Updated</th>
+                    <th className="px-4 py-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleReports.map((report) => (
+                    <ReportTableRow
+                      key={report.id}
+                      report={report}
+                      onRefresh={refresh}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {filteredReports.length > REPORTS_PER_PAGE && (
+              <div className="mt-3 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPage((value) => Math.max(1, value - 1))}
+                  disabled={currentPage === 1}
+                  className="h-8 rounded-[8px] border border-[#CBD5E1] bg-white px-3 text-xs font-bold text-[#475569] disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <span className="text-xs font-semibold text-[#64748B]">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+                  disabled={currentPage === totalPages}
+                  className="h-8 rounded-[8px] border border-[#CBD5E1] bg-white px-3 text-xs font-bold text-[#475569] disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            )}
           </div>
         )}
 

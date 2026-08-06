@@ -30,7 +30,10 @@ export function parseOptionalNumberInput(raw: string): {
   kind: "empty" | "valid" | "invalid";
   value: number | null;
 } {
-  const cleaned = raw.replace(/,/g, "").trim();
+  const cleaned = raw
+    .replace(/,/g, "")
+    .trim()
+    .replace(/^(?:≈|~|≃|≅|∼)\s*/, "");
   if (!cleaned) {
     return { kind: "empty", value: null };
   }
