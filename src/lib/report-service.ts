@@ -72,6 +72,20 @@ function shouldReopenForReview(status: ReportStatus): boolean {
   return status === "ready" || status === "exported";
 }
 
+function updateFullCutFillReportLocalFallback(
+  id: string,
+  data: FullCutFillReportData,
+  status?: ReportStatus,
+): boolean {
+  const existing = getReportByIdLocal(id);
+  const nextStatus =
+    status ??
+    (existing && shouldReopenForReview(existing.status)
+      ? "needs_review"
+      : existing?.status);
+  return updateFullCutFillReportLocal(id, data, nextStatus);
+}
+
 function rowToSavedReport(row: ReportRow): SavedReport | null {
   return mapStoredReport({
     id: row.id,
@@ -288,13 +302,7 @@ export async function updateFullCutFillReport(
 ): Promise<boolean> {
   try {
     if (!isSupabaseConfigured()) {
-      const existing = getReportByIdLocal(id);
-      const nextStatus =
-        status ??
-        (existing && shouldReopenForReview(existing.status)
-          ? "needs_review"
-          : existing?.status);
-      return updateFullCutFillReportLocal(id, data, nextStatus);
+      return updateFullCutFillReportLocalFallback(id, data, status);
     }
 
     const existing = await getReportById(id);
@@ -338,9 +346,8 @@ export async function updateFullCutFillReport(
       updatedRows.length === 1 &&
       updatedRows[0]?.id === id
     );
-  } catch (error) {
-    console.error(error);
-    return false;
+  } catch {
+    return updateFullCutFillReportLocalFallback(id, data, status);
   }
 }
 

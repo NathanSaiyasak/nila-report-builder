@@ -19,6 +19,28 @@ const actionClassNames: Record<NonNullable<AppDialogAction["variant"]>, string> 
   secondary: "border-[#D1D5DB] bg-white text-[#334155] hover:bg-[#F8FAFC]",
 };
 
+function DialogMessage({ message }: { message: string }) {
+  const warning = "This cannot be undone.";
+  const parts = message.split(warning);
+
+  if (parts.length === 1) {
+    return <>{message}</>;
+  }
+
+  return (
+    <>
+      {parts.map((part, index) => (
+        <span key={`${part}-${index}`}>
+          {part}
+          {index < parts.length - 1 && (
+            <strong className="font-bold text-[#334155]">{warning}</strong>
+          )}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function AppDialog({ open, title, message, actions }: AppDialogProps) {
   if (!open) return null;
 
@@ -32,7 +54,7 @@ export function AppDialog({ open, title, message, actions }: AppDialogProps) {
       <div className="w-full max-w-md rounded-[8px] bg-white p-5 text-[#172033] shadow-xl">
         <h3 className="text-lg font-bold">{title}</h3>
         <p className="mt-2 whitespace-pre-line text-sm leading-6 text-[#64748B]">
-          {message}
+          <DialogMessage message={message} />
         </p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           {actions.map((action) => (
@@ -40,9 +62,15 @@ export function AppDialog({ open, title, message, actions }: AppDialogProps) {
               key={action.label}
               type="button"
               onClick={action.onClick}
-              className={`rounded-[6px] border px-4 py-2 text-sm font-bold ${
+              className={`rounded-[6px] border px-[14px] py-1.5 text-sm font-semibold ${
                 actionClassNames[action.variant ?? "secondary"]
               }`}
+              style={{
+                fontFamily: "inherit",
+                fontSize: 14,
+                fontWeight: 600,
+                lineHeight: 1.2,
+              }}
             >
               {action.label}
             </button>

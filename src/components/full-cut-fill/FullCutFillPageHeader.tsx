@@ -16,18 +16,20 @@ export function FullCutFillPageHeader({
   showPageNumber?: boolean;
 }) {
   const { project } = facts;
-  const highway = project.highwayNumber.trim();
   const projectName = project.projectName.trim();
   const route = project.routeName.trim();
   const location = project.province.trim();
-  const autoFirstLine = highway
-    ? `ทางหลวงหมายเลข ${highway}${projectName ? ` ${projectName}` : ""}`
-    : projectName || "รายงานคำนวณปริมาณดินตัด-ดินถม";
-  const autoSecondLine = route
-    ? `ตอน ${route}`
-    : location
+  const province = location
+    ? location.startsWith("จ.") || location.startsWith("จังหวัด")
       ? location
-    : project.reportTitle.trim() || "NILA Cut & Fill Report";
+      : `จ.${location}`
+    : "";
+  const autoFirstLine =
+    projectName ||
+    project.reportTitle.trim() ||
+    "รายงานคำนวณปริมาณดินตัด-ดินถม";
+  const autoSecondLine =
+    [route, province].filter(Boolean).join(" ") || "NILA Cut & Fill Report";
   const firstLine = document.headerPrimaryText.trim() || autoFirstLine;
   const secondLine = document.headerSecondaryText.trim() || autoSecondLine;
 

@@ -6,7 +6,10 @@ import {
   FullCutFillComponentInspector,
   FullCutFillSectionComponents,
 } from "@/components/full-cut-fill/FullCutFillComponentEditor";
-import { FullCutFillComponentView } from "@/components/full-cut-fill/FullCutFillComponentBlocks";
+import {
+  FullCutFillComponentView,
+  resolveDataTableContent,
+} from "@/components/full-cut-fill/FullCutFillComponentBlocks";
 import { normalizeRichTextMarkdown } from "@/components/full-cut-fill/FullCutFillInlineMarkdown";
 import type {
   ComponentWidthVariant,
@@ -2324,26 +2327,24 @@ function InlineEditableComponent({
             content: patch,
           }),
         );
-      const visualStyle = resolveDataTableVisualStyle(component.content);
+      const tableContent = resolveDataTableContent(component, facts);
+      const visualStyle = resolveDataTableVisualStyle(tableContent);
       const isHeaderlessStyle = !dataTableUsesVisualHeader(visualStyle);
       const isSegmentVolumeTable = visualStyle === "segment_volume";
       const isMethodComparisonTable = visualStyle === "method_comparison";
       const columns = editableTableColumns(
-        component.content.columns.length,
-        component.content.sizing?.columnWidthsPercent,
+        tableContent.columns.length,
+        tableContent.sizing?.columnWidthsPercent,
       );
-      const headerColumns = editableTableColumns(
-        component.content.columns.length,
-        component.content.sizing?.headerColumnWidthsPercent,
-      );
+      const headerColumns = columns;
       const headerHeight = editableTableSize(
-        component.content.sizing?.headerHeightPx,
+        tableContent.sizing?.headerHeightPx,
         34,
         24,
         96,
       );
       const rowHeight = editableTableSize(
-        component.content.sizing?.rowHeightPx,
+        tableContent.sizing?.rowHeightPx,
         28,
         22,
         72,
@@ -2355,7 +2356,7 @@ function InlineEditableComponent({
           fallbackLabel: string,
           value: string,
         ) => {
-          const rows = component.content.rows.map((item) => [...item]);
+          const rows = tableContent.rows.map((item) => [...item]);
           const rowIndex = rows.findIndex((row) =>
             labels.includes(row[0]?.trim() ?? ""),
           );
@@ -2368,7 +2369,7 @@ function InlineEditableComponent({
         };
 
         const readAccuracyValue = (labels: string[], fallback = "—") => {
-          const row = component.content.rows.find((item) =>
+          const row = tableContent.rows.find((item) =>
             labels.includes(item[0]?.trim() ?? ""),
           );
           return row?.[1] ?? fallback;
@@ -2475,7 +2476,7 @@ function InlineEditableComponent({
       if (isHeaderlessStyle) {
         const keyValueColumns = editableTableColumns(
           2,
-          component.content.sizing?.columnWidthsPercent?.slice(0, 2),
+          tableContent.sizing?.columnWidthsPercent?.slice(0, 2),
         );
         return (
           <div ref={editRootRef as React.RefObject<HTMLDivElement | null>} className="bg-white">
@@ -2486,7 +2487,7 @@ function InlineEditableComponent({
                 ))}
               </colgroup>
               <tbody>
-                {component.content.rows.map((row, rowIndex) => (
+                {tableContent.rows.map((row, rowIndex) => (
                   <tr key={rowIndex} className="border-b border-[#D5D8D6]" style={{ height: rowHeight }}>
                     {[0, 1].map((columnIndex) => (
                       <td
@@ -2498,7 +2499,7 @@ function InlineEditableComponent({
                         <CanvasEditableText
                           value={row[columnIndex] ?? ""}
                           onValueChange={(value) => {
-                            const rows = component.content.rows.map((item) => [...item]);
+                            const rows = tableContent.rows.map((item) => [...item]);
                             rows[rowIndex][columnIndex] = value;
                             updateTable({ rows });
                           }}
@@ -2517,31 +2518,32 @@ function InlineEditableComponent({
       }
       return (
         <div ref={editRootRef as React.RefObject<HTMLDivElement | null>} className="bg-white">
-          {component.content.title ? (
+          {tableContent.title ? (
             <CanvasEditableText
-              value={component.content.title}
+              value={tableContent.title}
               onValueChange={(title) => updateTable({ title })}
-              className="mb-3 text-sm font-extrabold text-[var(--fcf-accent,#145C3A)] outline-none"
+              className={`mb-3 ${isSegmentVolumeTable ? "text-center text-[13px]" : "text-sm"} font-extrabold text-[var(--fcf-accent,#145C3A)] outline-none`}
               ariaLabel="Edit table title on canvas"
             />
           ) : null}
-          <table
-            data-table-resize-target="true"
-            className="w-full border-collapse text-sm"
-          >
-            <colgroup>
-              {columns.map((width, index) => (
-                <col key={index} style={{ width: `${width}%` }} />
-              ))}
-            </colgroup>
-            <thead>
-              <tr className={`border-b ${isMethodComparisonTable ? "border-[#D5D8D6] bg-white text-center" : `border-[var(--fcf-accent,#647789)] ${isSegmentVolumeTable ? "bg-[color-mix(in_srgb,var(--fcf-accent,#647789)_30%,white)] text-center" : "bg-[color-mix(in_srgb,var(--fcf-accent,#647789)_22%,white)] text-left"}`}`}>
-                {component.content.columns.map((column, columnIndex) => (
-                  <th key={columnIndex} style={{ height: headerHeight, width: `${headerColumns[columnIndex]}%` }} className={`px-2 font-bold leading-tight text-[#2B2B2B] ${isMethodComparisonTable ? "border-r-0 py-2.5 text-[10px]" : `border-r border-[color-mix(in_srgb,var(--fcf-accent,#647789)_20%,white)] last:border-r-0 ${isSegmentVolumeTable ? "py-3 text-[11px]" : "py-2 text-[10px]"}`}`}>
+          <div className={isSegmentVolumeTable ? "overflow-hidden rounded-[5px] border border-[color-mix(in_srgb,var(--fcf-accent,#00813C)_30%,white)]" : undefined}>
+            <table
+              data-table-resize-target="true"
+              className={`w-full border-collapse ${isSegmentVolumeTable ? "text-[11px]" : "text-sm"}`}
+            >
+              <colgroup>
+                {columns.map((width, index) => (
+                  <col key={index} style={{ width: `${width}%` }} />
+                ))}
+              </colgroup>
+              <thead>
+                <tr className={`border-b ${isMethodComparisonTable ? "border-[#D5D8D6] bg-white text-center" : `border-[var(--fcf-accent,#647789)] ${isSegmentVolumeTable ? "bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_16%,white)] text-center" : "bg-[color-mix(in_srgb,var(--fcf-accent,#647789)_22%,white)] text-left"}`}`}>
+                  {tableContent.columns.map((column, columnIndex) => (
+                    <th key={columnIndex} style={{ height: headerHeight, width: `${headerColumns[columnIndex]}%` }} className={`px-2 font-bold leading-tight text-[#2B2B2B] ${isMethodComparisonTable ? "border-r-0 py-2.5 text-[10px]" : `border-r border-[color-mix(in_srgb,var(--fcf-accent,#647789)_20%,white)] last:border-r-0 ${isSegmentVolumeTable ? "py-2.5 text-[10px] uppercase tracking-wide" : "py-2 text-[10px]"}`}`}>
                     <CanvasEditableText
                       value={column}
                       onValueChange={(value) => {
-                        const columns = [...component.content.columns];
+                        const columns = [...tableContent.columns];
                         columns[columnIndex] = value;
                         updateTable({ columns });
                       }}
@@ -2549,19 +2551,19 @@ function InlineEditableComponent({
                       ariaLabel={`Edit table column ${columnIndex + 1}`}
                       placeholder={`Column ${columnIndex + 1}`}
                     />
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {component.content.rows.map((row, rowIndex) => (
-                <tr key={rowIndex} style={{ height: rowHeight }} className={`border-b ${isMethodComparisonTable ? "border-[#D5D8D6] bg-white" : `border-[color-mix(in_srgb,var(--fcf-accent,#00813C)_20%,white)] ${isSegmentVolumeTable ? "bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_8%,white)]" : "bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_7%,white)]"}`}`}>
-                  {component.content.columns.map((_, columnIndex) => (
-                    <td key={columnIndex} className={`${(isMethodComparisonTable || (isSegmentVolumeTable && columnIndex > 0)) ? "text-center" : ""} px-2 text-[11px] text-[#2B2B2B] ${isMethodComparisonTable ? "border-r-0 py-2" : `border-r border-[color-mix(in_srgb,var(--fcf-accent,#00813C)_18%,white)] last:border-r-0 ${isSegmentVolumeTable ? "py-3" : "py-2"}`}`}>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {tableContent.rows.map((row, rowIndex) => (
+                  <tr key={rowIndex} style={{ height: rowHeight }} className={`border-b ${isMethodComparisonTable ? "border-[#D5D8D6] bg-white" : `border-[color-mix(in_srgb,var(--fcf-accent,#00813C)_20%,white)] ${isSegmentVolumeTable ? rowIndex % 2 === 0 ? "bg-white" : "bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_5%,white)]" : "bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_7%,white)]"}`}`}>
+                    {tableContent.columns.map((_, columnIndex) => (
+                      <td key={columnIndex} className={`${(isMethodComparisonTable || (isSegmentVolumeTable && columnIndex > 0)) ? "text-center" : ""} px-2 text-[11px] text-[#2B2B2B] ${isMethodComparisonTable ? "border-r-0 py-2" : `border-r border-[color-mix(in_srgb,var(--fcf-accent,#00813C)_18%,white)] last:border-r-0 ${isSegmentVolumeTable ? "py-2.5 tabular-nums" : "py-2"}`}`}>
                       <CanvasEditableText
                         value={row[columnIndex] ?? ""}
                         onValueChange={(value) => {
-                          const rows = component.content.rows.map((item) => [...item]);
+                          const rows = tableContent.rows.map((item) => [...item]);
                           rows[rowIndex][columnIndex] = value;
                           updateTable({ rows });
                         }}
@@ -2569,18 +2571,18 @@ function InlineEditableComponent({
                         ariaLabel={`Edit row ${rowIndex + 1}, column ${columnIndex + 1}`}
                         placeholder="Value"
                       />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-              {component.content.showTotals ? (
-                <tr className="border-t-2 border-[var(--fcf-accent,#00813C)] bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_20%,white)] font-bold text-[#2B2B2B]">
-                  {component.content.columns.map((_, columnIndex) => (
-                    <td key={columnIndex} className="px-3 py-2">
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                {tableContent.showTotals ? (
+                  <tr className={`border-t-2 border-[var(--fcf-accent,#00813C)] bg-[color-mix(in_srgb,var(--fcf-accent,#00813C)_20%,white)] font-bold text-[#2B2B2B] ${isSegmentVolumeTable ? "text-[11px]" : ""}`}>
+                    {tableContent.columns.map((_, columnIndex) => (
+                      <td key={columnIndex} className={`${isSegmentVolumeTable ? "text-center tabular-nums" : ""} px-3 py-2`}>
                       <CanvasEditableText
-                        value={component.content.totalsRow[columnIndex] ?? ""}
+                        value={tableContent.totalsRow[columnIndex] ?? ""}
                         onValueChange={(value) => {
-                          const totalsRow = [...component.content.totalsRow];
+                          const totalsRow = [...tableContent.totalsRow];
                           totalsRow[columnIndex] = value;
                           updateTable({ totalsRow });
                         }}
@@ -2588,12 +2590,13 @@ function InlineEditableComponent({
                         ariaLabel={`Edit total column ${columnIndex + 1}`}
                         placeholder={columnIndex === 0 ? "Total" : "Value"}
                       />
-                    </td>
-                  ))}
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
+                      </td>
+                    ))}
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
         </div>
       );
     }

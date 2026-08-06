@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type DragEvent, type ReactNode } from "react";
 import { FullCutFillSelectField } from "@/components/full-cut-fill/FullCutFillSelect";
 import {
   autoMapColumns,
@@ -39,13 +39,13 @@ import type {
 } from "@/lib/full-cut-fill/types";
 
 const inputClassName =
-  "w-full rounded-[6px] border border-[#DDE5ED] bg-white px-3 py-2 text-[15px] leading-[1.4] text-[#26313D] shadow-[inset_0_1px_0_rgba(15,23,42,0.02)] focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]";
+  "w-full rounded-[6px] border border-[#DDE5ED] bg-white px-2 py-1.5 text-[12px] leading-[1.4] text-[#26313D] shadow-[inset_0_1px_0_rgba(15,23,42,0.02)] focus:border-[#0869D8] focus:outline-none focus:ring-1 focus:ring-[#0869D8]";
 
 const missingInputClassName =
-  "w-full rounded-[6px] border border-[#E7B83F] bg-[#FFF8D8] px-3 py-2 text-[15px] leading-[1.4] text-[#26313D] shadow-[inset_0_1px_0_rgba(15,23,42,0.02)] focus:border-[#C28A0A] focus:outline-none focus:ring-1 focus:ring-[#E7B83F]";
+  "w-full rounded-[6px] border border-[#E7B83F] bg-[#FFF8D8] px-2 py-1.5 text-[12px] leading-[1.4] text-[#26313D] shadow-[inset_0_1px_0_rgba(15,23,42,0.02)] focus:border-[#C28A0A] focus:outline-none focus:ring-1 focus:ring-[#E7B83F]";
 
 const labelClassName =
-  "mb-1.5 block text-[14px] font-semibold leading-[1.35] text-[#344150]";
+  "mb-1.5 block text-[12px] font-semibold leading-[1.35] text-[#344150]";
 
 const fieldGroupClassName =
   "rounded-[7px] border border-[#E7EDF3] bg-[#FBFCFE] p-4";
@@ -57,7 +57,7 @@ const compactButtonBaseClassName =
   "fcf-facts-compact-button inline-flex items-center justify-center whitespace-nowrap rounded-[5px]";
 
 const derivedValueClassName =
-  "rounded-[6px] border border-[#DDE5ED] bg-[#F8FAFC] px-3 py-2 text-[15px] leading-[1.4] text-[#475569]";
+  "rounded-[6px] border border-[#DDE5ED] bg-[#F8FAFC] px-3 py-2 text-[14px] leading-[1.4] text-[#475569]";
 
 const NET_OPTIONS: { value: NetVolumeClassification; label: string }[] = [
   { value: "unspecified", label: "ยังไม่ระบุ" },
@@ -73,7 +73,9 @@ type FactsIconName =
   | "route"
   | "calculator"
   | "shield"
-  | "spark";
+  | "spark"
+  | "truck"
+  | "trash";
 
 function FactsIcon({
   name,
@@ -121,6 +123,23 @@ function FactsIcon({
       <>
         <path d="m12 3 1.4 4.1L17.5 8l-4.1 1.4L12 13.5l-1.4-4.1L6.5 8l4.1-.9z" />
         <path d="m18 15 .8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z" />
+      </>
+    ),
+    truck: (
+      <>
+        <path d="M3 7h10v9H3z" />
+        <path d="M13 10h4l4 4v2h-8z" />
+        <circle cx="7" cy="18" r="2" />
+        <circle cx="17" cy="18" r="2" />
+        <path d="M3 18h2M9 18h6M19 18h2" />
+      </>
+    ),
+    trash: (
+      <>
+        <path d="M4 7h16" />
+        <path d="M10 11v6M14 11v6" />
+        <path d="M6 7l1 14h10l1-14" />
+        <path d="M9 7V4h6v3" />
       </>
     ),
   };
@@ -217,6 +236,7 @@ function OptionalNumberField({
   onChange,
   unit,
   hint,
+  placeholder,
   required = false,
   highlightMissing = false,
 }: {
@@ -225,6 +245,7 @@ function OptionalNumberField({
   onChange: (value: number | null) => void;
   unit?: string;
   hint?: string;
+  placeholder?: string;
   required?: boolean;
   highlightMissing?: boolean;
 }) {
@@ -268,7 +289,7 @@ function OptionalNumberField({
         }}
         onBlur={() => commit(text)}
         className={highlightMissing ? missingInputClassName : inputClassName}
-        placeholder="ยังไม่ระบุ"
+        placeholder={placeholder ?? "ยังไม่ระบุ"}
       />
     </label>
   );
@@ -279,8 +300,55 @@ type MandatoryFactField = {
   label: string;
 };
 
+type FactsSectionId = "project" | "setup" | "survey" | "results" | "quality";
+type FactsSectionState =
+  | "not_started"
+  | "in_progress"
+  | "complete"
+  | "needs_review"
+  | "invalid";
+
+const factsSectionStateCopy: Record<
+  FactsSectionState,
+  { label: string; className: string; iconClassName: string }
+> = {
+  not_started: {
+    label: "ขาดข้อมูลไม่บังคับ",
+    className: "border-[#FDE68A] bg-[#FEFCE8] text-[#665700] hover:border-[#FACC15]",
+    iconClassName: "bg-[#EAB308] text-white",
+  },
+  in_progress: {
+    label: "ขาดข้อมูลไม่บังคับ",
+    className: "border-[#FDE68A] bg-[#FEFCE8] text-[#665700] hover:border-[#FACC15]",
+    iconClassName: "bg-[#EAB308] text-white",
+  },
+  complete: {
+    label: "กรอกครบ",
+    className: "border-[#B9DFC9] bg-[#F1F9F4] text-[#14532D] hover:border-[#00813C]",
+    iconClassName: "bg-[#00813C] text-white",
+  },
+  needs_review: {
+    label: "ขาดข้อมูลบังคับ",
+    className: "border-[#FDBA74] bg-[#FFF7ED] text-[#9A3412] hover:border-[#F97316]",
+    iconClassName: "bg-[#F97316] text-white",
+  },
+  invalid: {
+    label: "ขาดข้อมูลบังคับ",
+    className: "border-[#FDBA74] bg-[#FFF7ED] text-[#9A3412] hover:border-[#F97316]",
+    iconClassName: "bg-[#F97316] text-white",
+  },
+};
+
 function isBlank(value: string): boolean {
   return value.trim().length === 0;
+}
+
+function allStringsFilled(values: string[]): boolean {
+  return values.every((value) => !isBlank(value));
+}
+
+function allNumbersFilled(values: Array<number | null>): boolean {
+  return values.every((value) => value !== null);
 }
 
 function getMandatoryFactFields(
@@ -343,6 +411,19 @@ function getMandatoryFactFields(
   }
 
   return missing;
+}
+
+function getMandatorySection(id: string): FactsSectionId {
+  if (id.startsWith("project.")) return "project";
+  if (id.startsWith("surveySetup.")) return "setup";
+  if (
+    id === "surveySegments" ||
+    id === "stationCsv" ||
+    id.startsWith("segment.")
+  ) {
+    return "survey";
+  }
+  return "project";
 }
 
 function formatDerivedNumber(value: number | null, unit?: string): string {
@@ -557,8 +638,18 @@ function StationCsvImportPanel({
     Partial<Record<StationCsvColumnKey, number>>
   >({});
   const [replaceExisting, setReplaceExisting] = useState(false);
+  const [dropActive, setDropActive] = useState(false);
 
   async function handleFile(file: File) {
+    const isCsv =
+      file.type === "text/csv" || file.name.toLowerCase().endsWith(".csv");
+    if (!isCsv) {
+      setParseError("รองรับเฉพาะไฟล์ CSV");
+      setHeaderRow(null);
+      setDataRows([]);
+      return;
+    }
+
     setFileName(file.name);
     setParseError("");
     const text = await file.text();
@@ -573,6 +664,13 @@ function StationCsvImportPanel({
     setHeaderRow(header);
     setDataRows(rest);
     setMapping(autoMapColumns(header));
+  }
+
+  function handleDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setDropActive(false);
+    const file = event.dataTransfer.files[0];
+    if (file) void handleFile(file);
   }
 
   const result =
@@ -592,9 +690,28 @@ function StationCsvImportPanel({
       </p>
 
       {!headerRow ? (
-        <label className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#D1D5DB] bg-white px-4 py-6 transition-colors hover:border-[#0869D8] hover:bg-[#F9FAFB]">
+        <label
+          className={`mt-3 flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-6 transition-colors ${
+            dropActive
+              ? "border-[#00813C] bg-[#F1F9F4]"
+              : "border-[#D1D5DB] bg-white hover:border-[#0869D8] hover:bg-[#F9FAFB]"
+          }`}
+          onDragEnter={(event) => {
+            event.preventDefault();
+            setDropActive(true);
+          }}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDropActive(true);
+          }}
+          onDragLeave={(event) => {
+            event.preventDefault();
+            setDropActive(false);
+          }}
+          onDrop={handleDrop}
+        >
           <span className="text-[14px] font-bold text-[#0869D8]">
-            เลือกไฟล์ CSV
+            ลากไฟล์ CSV มาวาง หรือเลือกไฟล์ CSV
           </span>
           <span className="mt-1 text-[12px] text-[#6B7280]">
             คลิกเพื่อเลือกไฟล์
@@ -767,6 +884,8 @@ function StationSeriesEditor({
   ) => void;
 }) {
   const [showImport, setShowImport] = useState(false);
+  const [stationDropActive, setStationDropActive] = useState(false);
+  const [stationDropError, setStationDropError] = useState("");
 
   // Functional updates so rapid clicks (e.g. double-clicking "Add station")
   // each apply against the latest array instead of a stale render's closure.
@@ -805,6 +924,48 @@ function StationSeriesEditor({
     );
   }
 
+  async function importStationCsvFile(file: File) {
+    const isCsv =
+      file.type === "text/csv" || file.name.toLowerCase().endsWith(".csv");
+    if (!isCsv) {
+      setStationDropError("รองรับเฉพาะไฟล์ CSV");
+      return;
+    }
+
+    try {
+      const rows = parseCsvText(await file.text());
+      if (rows.length < 2) {
+        setStationDropError("ไฟล์ CSV ต้องมีหัวตารางและแถวข้อมูลอย่างน้อย 1 แถว");
+        return;
+      }
+
+      const [header, ...dataRows] = rows;
+      const result = buildStationPointsFromRows(dataRows, autoMapColumns(header));
+      if (result.points.length === 0) {
+        setStationDropError(
+          result.issues[0]?.message ?? "ไม่พบข้อมูล Station ที่นำเข้าได้",
+        );
+        return;
+      }
+
+      if (onCsvImport) {
+        onCsvImport(result.points, true, file.name);
+      } else {
+        onChange(deriveStationSeriesCalculations(result.points).points);
+      }
+      setStationDropError("");
+    } catch {
+      setStationDropError("อ่านไฟล์ CSV ไม่สำเร็จ");
+    }
+  }
+
+  function handleStationDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setStationDropActive(false);
+    const file = event.dataTransfer.files[0];
+    if (file) void importStationCsvFile(file);
+  }
+
   return (
     <div className="mt-4 border-t border-[#E5E7EB] pt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -821,14 +982,14 @@ function StationSeriesEditor({
           <button
             type="button"
             onClick={() => setShowImport((v) => !v)}
-            className={`${compactButtonBaseClassName} border border-[#0869D8] text-[#0869D8] hover:bg-[#EFF6FF]`}
+            className={`${compactButtonBaseClassName} fcf-station-toolbar-button border border-[#0869D8] text-[#0869D8] hover:bg-[#EFF6FF]`}
           >
             {showImport ? "ปิดการนำเข้า" : "นำเข้า CSV"}
           </button>
           <button
             type="button"
             onClick={addPoint}
-            className={`${compactButtonBaseClassName} border border-[#0869D8] text-[#0869D8] hover:bg-[#EFF6FF]`}
+            className={`${compactButtonBaseClassName} fcf-station-toolbar-button border border-[#0869D8] text-[#0869D8] hover:bg-[#EFF6FF]`}
           >
             + เพิ่ม Station
           </button>
@@ -854,9 +1015,51 @@ function StationSeriesEditor({
       )}
 
       {points.length === 0 ? (
-        <p className="mt-3 rounded-lg border border-dashed border-[#D1D5DB] bg-[#F9FAFB] px-4 py-4 text-center text-sm text-[#6B7280]">
-          ยังไม่มีข้อมูล Station
-        </p>
+        <div className="mt-3">
+          <label
+            className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed px-4 py-5 text-center transition ${
+              stationDropActive
+                ? "border-[#00813C] bg-[#F1F9F4] text-[#087443]"
+                : "border-[#D1D5DB] bg-[#F9FAFB] text-[#6B7280] hover:border-[#00813C] hover:bg-[#F8FFF9]"
+            }`}
+            onDragEnter={(event) => {
+              event.preventDefault();
+              setStationDropActive(true);
+            }}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setStationDropActive(true);
+            }}
+            onDragLeave={(event) => {
+              event.preventDefault();
+              setStationDropActive(false);
+            }}
+            onDrop={handleStationDrop}
+          >
+            <FactsIcon name="folder" className="h-5 w-5" />
+            <span className="mt-2 text-[13px] font-bold">
+              ลากไฟล์ CSV มาวาง หรือคลิกเพื่อเลือกไฟล์
+            </span>
+            <span className="mt-1 text-[11px] font-semibold opacity-75">
+              ระบบจะนำเข้าข้อมูล Station ให้ช่วงสำรวจนี้
+            </span>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void importStationCsvFile(file);
+              }}
+            />
+          </label>
+          {stationDropError ? (
+            <p className="mt-2 text-center text-[12px] font-semibold text-[#EF4B4D]">
+              {stationDropError}
+            </p>
+          ) : null}
+        </div>
       ) : (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[860px] border-collapse text-sm">
@@ -937,9 +1140,9 @@ function StationSeriesEditor({
                       type="button"
                       onClick={() => removePoint(index)}
                       aria-label={`ลบข้อมูล Station แถวที่ ${index + 1}`}
-                      className="text-xs font-semibold text-[#EF4B4D] hover:underline"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] border border-[#FECACA] bg-white text-[#EF4B4D] transition hover:bg-[#FEF2F2]"
                     >
-                      ลบ
+                      <FactsIcon name="trash" className="h-3.5 w-3.5" />
                     </button>
                   </td>
                 </tr>
@@ -1004,8 +1207,9 @@ function SegmentCard({
         <button
           type="button"
           onClick={() => setDeleteDialogOpen(true)}
-          className={`${compactButtonBaseClassName} text-[#EF4B4D] hover:bg-[#FEF2F2]`}
+          className={`${compactButtonBaseClassName} gap-1 border border-[#FECACA] bg-white px-2.5 py-1 text-[#EF4B4D] shadow-sm hover:bg-[#FEF2F2]`}
         >
+          <FactsIcon name="trash" className="h-3.5 w-3.5" />
           ลบช่วงสำรวจ
         </button>
       </div>
@@ -1037,6 +1241,14 @@ function SegmentCard({
           required
           highlightMissing={missingFieldIds.has(`segment.${segment.id}.endStation`)}
         />
+        <div className="sm:col-span-2 border-t border-[#E5EAF0] pt-3">
+          <p className="text-[13px] font-bold text-[#174E80]">
+            พิกัดเริ่มต้นและสิ้นสุด
+          </p>
+          <p className="mt-1 text-[12px] leading-[1.4] text-[#66778A]">
+            ใช้แสดง Latitude / Longitude ใต้กิโลเมตรเริ่มต้นและสิ้นสุดใน Project summary
+          </p>
+        </div>
         <OptionalNumberField
           label="ละติจูดเริ่มต้น"
           value={segment.startLatitude}
@@ -1135,6 +1347,7 @@ interface FullCutFillFactsEditorProps {
   data: FullCutFillReportData;
   onChange: FullCutFillDraftChange;
   onCanvasReady?: () => void;
+  lifecycleStatusControl?: ReactNode;
 }
 
 /** Facts-only fields. Draft ownership and save live in FullCutFillReportEditor. */
@@ -1142,11 +1355,14 @@ export function FullCutFillFactsEditor({
   data,
   onChange,
   onCanvasReady,
+  lifecycleStatusControl,
 }: FullCutFillFactsEditorProps) {
   const [automationMessage, setAutomationMessage] = useState("");
   const [automationDialogOpen, setAutomationDialogOpen] = useState(false);
   const [mandatoryCheckActive, setMandatoryCheckActive] = useState(false);
   const [mandatoryWarningOpen, setMandatoryWarningOpen] = useState(false);
+  const [, setActiveSectionId] =
+    useState<FactsSectionId>("project");
   function updateProject<K extends keyof FullCutFillReportData["facts"]["project"]>(
     key: K,
     value: FullCutFillReportData["facts"]["project"][K],
@@ -1278,7 +1494,6 @@ export function FullCutFillFactsEditor({
     project,
     surveySetup,
     surveySegments,
-    volumes,
     quality,
   } = data.facts;
   const computedData = deriveFullCutFillComputedFacts(data);
@@ -1286,6 +1501,9 @@ export function FullCutFillFactsEditor({
   const computedBoqComparison = computedData.facts.boqComparison;
   const missingMandatoryFields = getMandatoryFactFields(data);
   const missingFieldIds = new Set(missingMandatoryFields.map((field) => field.id));
+  const invalidSectionIds = new Set(
+    missingMandatoryFields.map((field) => getMandatorySection(field.id)),
+  );
   const shouldHighlightMissing = mandatoryCheckActive;
   const canvasAlreadyInitialized = data.document.canvasInitialized;
   const averageEndAreaIsDerived =
@@ -1298,52 +1516,147 @@ export function FullCutFillFactsEditor({
     (total, segment) => total + segment.stationSeries.length,
     0,
   );
+  const projectAllFieldsFilled =
+    allStringsFilled([
+      project.reportTitle,
+      project.coverImageUrl,
+      project.projectName,
+      project.clientName,
+      project.highwayNumber,
+      project.routeName,
+      project.province,
+      project.preparedBy,
+      project.flightRestriction,
+      project.projectNotes,
+    ]);
+  const setupAllFieldsFilled =
+    allStringsFilled([
+      surveySetup.existingSurface,
+      surveySetup.designSurface,
+      surveySetup.processingSoftware,
+      surveySetup.coordinateReferenceSystem,
+      surveySetup.verticalDatum,
+      surveySetup.volumeUnit,
+      surveySetup.referenceVolumeMethod,
+      surveySetup.materialType,
+      surveySetup.truckType,
+      surveySetup.truckCapacity,
+      surveySetup.truckEfficiency,
+      surveySetup.calculationTruckVolume,
+    ]) && surveySetup.crossSectionIntervalM !== null;
+  const surveyAllFieldsFilled =
+    !isBlank(project.surveyDate) &&
+    surveySegments.length > 0 &&
+    surveySegments.every(
+      (segment) =>
+        allStringsFilled([
+          segment.label,
+          segment.startStation,
+          segment.endStation,
+        ]) &&
+        segment.stationSeries.length > 0 &&
+        segment.stationSeries.every(
+          (point) => !isBlank(point.station),
+        ),
+    );
+  const averageEndAreaAllFieldsFilled =
+    computedVolumes.averageEndArea.cutM3 !== null &&
+    computedVolumes.averageEndArea.fillM3 !== null &&
+    computedVolumes.averageEndArea.netM3 !== null &&
+    computedVolumes.averageEndArea.netClassification !== "unspecified";
+  const surfaceToSurfaceAllFieldsFilled =
+    computedVolumes.surfaceToSurface.cutM3 !== null &&
+    computedVolumes.surfaceToSurface.fillM3 !== null &&
+    computedVolumes.surfaceToSurface.netM3 !== null &&
+    computedVolumes.surfaceToSurface.netClassification !== "unspecified";
+  const boqComparisonAllFieldsFilled =
+    computedBoqComparison.cut.lidarCutM3 !== null &&
+    computedBoqComparison.cut.boqCutM3 !== null &&
+    computedBoqComparison.cut.differenceM3 !== null &&
+    computedBoqComparison.fill.boqFillM3 !== null &&
+    computedBoqComparison.fill.lidarFillM3 !== null &&
+    computedBoqComparison.fill.differenceM3 !== null;
+  const resultsAllFieldsFilled =
+    averageEndAreaAllFieldsFilled &&
+    surfaceToSurfaceAllFieldsFilled &&
+    boqComparisonAllFieldsFilled;
+  const qualityAllFieldsFilled =
+    allNumbersFilled([quality.rmseZM, quality.checkpointCount]) &&
+    allStringsFilled([quality.accuracyClass, quality.standardReference]) &&
+    quality.status !== "not_checked";
+  const sectionStatus: Record<FactsSectionId, FactsSectionState> = {
+    project: invalidSectionIds.has("project")
+      ? "invalid"
+      : projectAllFieldsFilled
+        ? "complete"
+        : "in_progress",
+    setup: invalidSectionIds.has("setup")
+      ? "invalid"
+      : setupAllFieldsFilled
+        ? "complete"
+        : "in_progress",
+    survey: invalidSectionIds.has("survey")
+      ? "invalid"
+      : surveyAllFieldsFilled
+        ? "complete"
+        : "in_progress",
+    results: resultsAllFieldsFilled
+      ? "complete"
+      : "in_progress",
+    quality: qualityAllFieldsFilled
+      ? "complete"
+      : "in_progress",
+  };
   const navigationItems = [
     {
+      id: "project" as const,
       href: "#facts-project",
       icon: "project" as const,
       step: 1,
       label: "ข้อมูลโครงการ",
-      status: project.projectName.trim() ? "เริ่มกรอกแล้ว" : "ยังไม่เริ่ม",
+      status: sectionStatus.project,
     },
     {
+      id: "setup" as const,
       href: "#facts-setup",
       icon: "settings" as const,
       step: 2,
       label: "ตั้งค่าคำนวณ",
-      status:
-        surveySetup.existingSurface.trim() ||
-        surveySetup.designSurface.trim()
-          ? "เริ่มกรอกแล้ว"
-          : "ยังไม่เริ่ม",
+      status: sectionStatus.setup,
     },
     {
+      id: "survey" as const,
       href: "#facts-survey",
       icon: "route" as const,
       step: 3,
       label: "ช่วงและ Station",
-      status: `${surveySegments.length} ช่วง · ${stationRowCount} Station`,
+      status: sectionStatus.survey,
     },
     {
+      id: "results" as const,
       href: "#facts-results",
       icon: "calculator" as const,
       step: 4,
       label: "ผลคำนวณ",
-      status:
-        volumes.averageEndArea.cutM3 !== null ||
-        volumes.surfaceToSurface.cutM3 !== null
-          ? "มีผลลัพธ์"
-          : "รอข้อมูล",
+      status: sectionStatus.results,
     },
     {
+      id: "quality" as const,
       href: "#facts-quality",
       icon: "shield" as const,
       step: 5,
       label: "คุณภาพข้อมูล",
-      status: quality.status === "not_checked" ? "ยังไม่ตรวจ" : "มีสถานะแล้ว",
+      status: sectionStatus.quality,
     },
   ];
-  const scrollToSection = (href: string) => {
+  const sectionTitleById = new Map(
+    navigationItems.map((item) => [item.id, item.label]),
+  );
+  const attentionSections = Array.from(invalidSectionIds).map(
+    (id) => sectionTitleById.get(id) ?? id,
+  );
+  const scrollToSection = (id: FactsSectionId, href: string) => {
+    setActiveSectionId(id);
     document.querySelector(href)?.scrollIntoView({
       behavior: "smooth",
       block: "start",
@@ -1360,60 +1673,45 @@ export function FullCutFillFactsEditor({
   }
 
   return (
-    <div className="space-y-4">
-      <section className="overflow-hidden rounded-[7px] border border-[#173B63] bg-[#153B63] p-5 text-white sm:p-6">
-        <div className="flex items-start gap-4">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[7px] bg-white/10 text-[#9FD0F4]">
-            <FactsIcon name="spark" className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-normal text-[#8FC2EC]">
-              ขั้นตอนเตรียมข้อมูล
-            </p>
-            <h2 className="mt-1 text-[22px] font-bold leading-[1.25] text-white">
-              ข้อมูลสำรวจสู่รายงาน
-            </h2>
+    <div className="fcf-facts-panel space-y-4">
+      <section className="overflow-hidden rounded-[7px] border border-[#00813C] bg-[#00813C] p-5 text-white sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[7px] bg-white/15 text-white">
+              <FactsIcon name="spark" className="h-6 w-6" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-normal text-[#D9FBE7]">
+                สถานะข้อมูลรายงาน
+              </p>
+              <h2 className="mt-1 text-[22px] font-bold leading-[1.25] text-white">
+                ข้อมูลสำรวจสู่รายงาน
+              </h2>
+              <p className="mt-1.5 max-w-3xl text-[13px] font-semibold leading-[1.5] text-[#E8FFF1]">
+                เปิดและกรอกแต่ละส่วนได้ตามลำดับงานจริง ไม่จำเป็นต้องทำตามขั้นตอนจากซ้ายไปขวา
+              </p>
+            </div>
           </div>
+          {lifecycleStatusControl ? (
+            <div className="shrink-0">{lifecycleStatusControl}</div>
+          ) : null}
         </div>
-        <ol className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] font-semibold leading-[1.45] text-[#D7EDFF]">
-          <li className="flex items-center gap-2">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-bold text-[#174E80]">
-              1
-            </span>
-            <span>กรอกข้อมูลโครงการและค่าตั้งต้นที่ใช้บนรายงาน</span>
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-bold text-[#174E80]">
-              2
-            </span>
-            <span>ตรวจสอบช่วงสำรวจ ผลคำนวณ และคุณภาพข้อมูล</span>
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-bold text-[#174E80]">
-              3
-            </span>
-            <span>ให้ระบบสร้าง Canvas หลังตรวจข้อมูลครบแล้ว</span>
-          </li>
-        </ol>
         {automationDialogOpen ? (
           <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#0F172A]/55 px-4">
             <div className="w-full max-w-2xl rounded-[8px] bg-white p-5 text-[#26313D] shadow-xl">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-normal text-[#2A6BB5]">
-                    สร้างเนื้อหารายงาน
-                  </p>
-                  <h3 className="mt-1 text-xl font-bold text-[#172033]">
+                  <h3 className="text-xl font-bold text-[#172033]">
                     เลือกวิธีเริ่มต้นบน Canvas
                   </h3>
                   <p className="mt-1 text-sm leading-6 text-[#64748B]">
-                    ระบบจะใช้ข้อมูลใน Facts tab เป็นแหล่งข้อมูลหลัก และจะไม่ใส่ข้อความสุ่มในช่องที่ต้องกรอกเอง
+                    เลือกว่าจะเริ่มจากหน้า Canvas ว่าง หรือให้ระบบจัดโครงรายงานจากข้อมูลที่กรอกไว้แล้ว
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setAutomationDialogOpen(false)}
-                  className="rounded-md px-2 py-1 text-sm font-bold text-[#64748B] hover:bg-[#F1F5F9]"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sm font-bold text-[#64748B] hover:bg-[#F1F5F9]"
                   aria-label="Close automation options"
                 >
                   ✕
@@ -1444,13 +1742,20 @@ export function FullCutFillFactsEditor({
                       : "rounded-[7px] border border-[#CBD5E1] bg-white p-4 text-left transition hover:border-[#2A6BB5] hover:bg-[#F8FBFF]"
                   }
                 >
-                  <span className="block text-base font-bold text-[#172033]">
-                    Create report from scratch
-                  </span>
-                  <span className="mt-2 block text-sm leading-[1.35] text-[#64748B]">
-                    {canvasAlreadyInitialized
-                      ? "Canvas ถูกเริ่มแล้ว เพื่อป้องกันงานที่เพิ่มไว้ไม่ให้ถูกล้าง หากต้องการเปลี่ยนโครงให้ใช้ Create report for me"
-                      : "เริ่ม Canvas ว่างโดยเก็บหัวข้อ Section และคำอธิบายของรายงานไว้"}
+                  <span className="flex flex-col items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[7px] bg-[#EEF4FB] text-[#17639A]">
+                      <FactsIcon name="folder" className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-base font-bold text-[#172033]">
+                        Create report from scratch
+                      </span>
+                      <span className="mt-2 block text-sm leading-[1.35] text-[#64748B]">
+                        {canvasAlreadyInitialized
+                          ? "Canvas ถูกเริ่มแล้ว เพื่อป้องกันงานที่เพิ่มไว้ไม่ให้ถูกล้าง หากต้องการเปลี่ยนโครงให้ใช้ Create report for me"
+                          : "เริ่มด้วยหน้า Canvas ว่าง เหมาะเมื่อคุณต้องการจัดวางรายงานเอง"}
+                      </span>
+                    </span>
                   </span>
                 </button>
 
@@ -1469,11 +1774,18 @@ export function FullCutFillFactsEditor({
                   }}
                   className="rounded-[7px] border border-[#1B4F8A] bg-[#0D2E52] p-4 text-left text-white transition hover:bg-[#153C6A]"
                 >
-                  <span className="block text-base font-bold">
-                    Create report for me
-                  </span>
-                  <span className="mt-2 block text-sm leading-[1.35] text-[#C7DBEF]">
-                    วางโครงรายงานและคอมโพเนนต์หลักให้ครบ พร้อมเติมเฉพาะข้อมูลที่คำนวณหรืออ้างอิงจาก Facts ได้
+                  <span className="flex flex-col items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[7px] bg-white/15 text-white">
+                      <FactsIcon name="spark" className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-base font-bold">
+                        Create report for me
+                      </span>
+                      <span className="mt-2 block text-sm leading-[1.35] text-[#C7DBEF]">
+                        ให้ระบบวางโครงรายงานและเติมข้อมูลที่คำนวณได้จากแบบฟอร์มนี้
+                      </span>
+                    </span>
                   </span>
                 </button>
               </div>
@@ -1504,7 +1816,22 @@ export function FullCutFillFactsEditor({
                   ✕
                 </button>
               </div>
-              <ul className="mt-4 max-h-48 space-y-2 overflow-auto rounded-[7px] border border-[#F6D585] bg-[#FFF8D8] p-3 text-sm font-semibold text-[#7A4F08]">
+              <div className="mt-4 rounded-[7px] border border-[#F6D585] bg-[#FFF8D8] p-3">
+                <p className="text-xs font-bold text-[#7A4F08]">
+                  ส่วนที่ยังต้องตรวจสอบ
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {attentionSections.map((section) => (
+                    <span
+                      key={section}
+                      className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-[#7A4F08] ring-1 ring-[#F6D585]"
+                    >
+                      {section}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <ul className="mt-3 max-h-48 space-y-2 overflow-auto rounded-[7px] border border-[#F6D585] bg-[#FFF8D8] p-3 text-xs font-semibold text-[#7A4F08]">
                 {missingMandatoryFields.map((field) => (
                   <li key={field.id}>• {field.label}</li>
                 ))}
@@ -1517,16 +1844,6 @@ export function FullCutFillFactsEditor({
                 >
                   กลับไปกรอกข้อมูล
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMandatoryWarningOpen(false);
-                    setAutomationDialogOpen(true);
-                  }}
-                  className={`${compactButtonBaseClassName} bg-[#174E80] text-white hover:bg-[#113B61]`}
-                >
-                  สร้างต่อ
-                </button>
               </div>
             </div>
           </div>
@@ -1534,28 +1851,34 @@ export function FullCutFillFactsEditor({
       </section>
 
       <nav
-        aria-label="สารบัญข้อมูลโครงการ"
-        className="grid overflow-hidden rounded-[7px] border border-[#DCE4EC] bg-white sm:grid-cols-3 lg:grid-cols-5"
+        aria-label="สถานะส่วนข้อมูลโครงการ"
+        className="grid gap-2 rounded-[7px] border border-[#DCE4EC] bg-white p-2 sm:grid-cols-2 lg:grid-cols-5"
       >
-        {navigationItems.map(({ href, icon, step, label, status }) => (
+        {navigationItems.map(({ id, href, icon, step, label, status }) => {
+          const copy = factsSectionStateCopy[status];
+
+          return (
           <button
             key={href}
             type="button"
-            onClick={() => scrollToSection(href)}
-            className="flex min-w-0 items-center gap-2 border-b border-r border-[#E8EDF2] px-3 py-2.5 text-left text-[#475569] hover:bg-[#F4F8FB] hover:text-[#174E80]"
+            onClick={() => scrollToSection(id, href)}
+            className={`fcf-facts-section-status-button flex min-w-0 items-center gap-2 rounded-[5px] border px-3 py-2.5 text-left transition ${copy.className}`}
           >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EEF4FB] text-[10px] font-bold text-[#174E80]">
-              {step}
+            <span
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${copy.iconClassName}`}
+            >
+              {status === "complete" ? "✓" : step}
             </span>
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-bold leading-[1.25]">{label}</span>
-              <span className="mt-0.5 block truncate text-[10px] font-semibold leading-[1.2] text-[#8A99AA]">
-                {status}
+              <span className="mt-0.5 block truncate text-[10px] font-semibold leading-[1.2] opacity-80">
+                {copy.label}
               </span>
             </span>
-            <FactsIcon name={icon} className="ml-auto h-3.5 w-3.5 shrink-0 opacity-55" />
+            <FactsIcon name={icon} className="ml-auto h-[18px] w-[18px] shrink-0 opacity-65" />
           </button>
-        ))}
+        );
+        })}
       </nav>
 
       <section
@@ -1676,13 +1999,6 @@ export function FullCutFillFactsEditor({
                   }
                 />
               </label>
-              <OptionalNumberField
-                label="ระยะทางสำรวจรวม"
-                unit="กม."
-                value={project.totalDistanceKm}
-                onChange={(v) => updateProject("totalDistanceKm", v)}
-                hint="ใช้เป็นค่า override เท่านั้น หากเว้นว่าง ระบบจะใช้ระยะทางจากช่วงสำรวจหรือ Station ที่นำเข้าได้"
-              />
             </div>
           </div>
 
@@ -1696,7 +2012,7 @@ export function FullCutFillFactsEditor({
                 label="ข้อจำกัดการบิน / เขตห้ามบิน"
                 value={project.flightRestriction}
                 onChange={(v) => updateProject("flightRestriction", v)}
-                hint="ระบุข้อเท็จจริงของพื้นที่ ส่วนข้อเสนอแนะให้เขียนในตัวสร้างรายงาน"
+                placeholder="ระบุข้อเท็จจริงของพื้นที่ ส่วนข้อเสนอแนะให้เขียนในตัวสร้างรายงาน"
               />
               <label className="block">
                 <span className={labelClassName}>
@@ -1772,7 +2088,7 @@ export function FullCutFillFactsEditor({
               onChange={(value) =>
                 updateSurveySetup("coordinateReferenceSystem", value)
               }
-              hint="ตัวอย่าง UTM Zone หรือรหัส EPSG"
+              placeholder="ตัวอย่าง UTM Zone หรือรหัส EPSG"
             />
             <TextField
               label="หมุดระดับ / Vertical datum"
@@ -1788,12 +2104,9 @@ export function FullCutFillFactsEditor({
         </div>
         <div className={`${fieldGroupClassName} mt-4`}>
           <h3 className={fieldGroupTitleClassName}>
-            <FactsIcon name="route" className="h-4 w-4" />
+            <FactsIcon name="truck" className="h-4 w-4" />
             ข้อมูลอ้างอิงปริมาตรและการบรรทุก
           </h3>
-          <p className="mt-3 text-[13px] leading-relaxed text-[#72829A]">
-            ใช้เติมข้อมูลใน Calculation methodology เวอร์ชัน Reference volume and haul assumptions
-          </p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <TextField
               label="ปริมาณงานดินอ้างอิง"
@@ -1849,13 +2162,7 @@ export function FullCutFillFactsEditor({
             label="วันที่สำรวจ"
             value={project.surveyDate}
             onChange={(v) => updateProject("surveyDate", v)}
-            hint="วันที่เดียวหรือข้อความสั้น"
-          />
-          <TextField
-            label="ช่วงวันที่สำรวจ"
-            value={project.surveyDateRange}
-            onChange={(v) => updateProject("surveyDateRange", v)}
-            hint="ไม่บังคับ"
+            placeholder="วันที่เดียวหรือข้อความสั้น"
           />
         </div>
         <div className={`${fieldGroupClassName} mt-6`}>
@@ -1938,19 +2245,23 @@ export function FullCutFillFactsEditor({
           icon="calculator"
           eyebrow="กรอกหลังประมวลผล"
           title="ผลการคำนวณปริมาณดิน"
-          description="เก็บผลของ Average End Area และ Surface to Surface แยกจากกัน เพื่อให้ระบบเปรียบเทียบและสร้าง KPI ได้"
+          description="แสดงผลตามวิธีคำนวณที่เลือกในช่วงและข้อมูลการสำรวจ"
         />
         <div className="mt-6 space-y-4">
-          <VolumeMethodFields
-            title="Average End Area"
-            value={computedVolumes.averageEndArea}
-            derived={averageEndAreaIsDerived}
-          />
-          <VolumeMethodFields
-            title="Surface to Surface"
-            value={computedVolumes.surfaceToSurface}
-            derived={surfaceToSurfaceIsDerived}
-          />
+          {averageEndAreaIsDerived ? (
+            <VolumeMethodFields
+              title="Average End Area"
+              value={computedVolumes.averageEndArea}
+              derived
+            />
+          ) : null}
+          {surfaceToSurfaceIsDerived ? (
+            <VolumeMethodFields
+              title="Surface to Surface"
+              value={computedVolumes.surfaceToSurface}
+              derived
+            />
+          ) : null}
         </div>
         <div className={`${fieldGroupClassName} mt-6`}>
           <h3 className={fieldGroupTitleClassName}>
@@ -1961,7 +2272,7 @@ export function FullCutFillFactsEditor({
             ไม่บังคับ หากไม่มีข้อมูลให้เว้นว่าง ระบบจะไม่สร้างค่าขึ้นเอง
           </p>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div className="border border-[#F1C7AF] bg-[#FEF6F1] p-4">
+          <div className="rounded-[5px] border border-[#F1C7AF] bg-[#FEF6F1] p-4">
             <h4 className="text-sm font-bold text-[#A94208]">เปรียบเทียบดินตัด</h4>
             <div className="mt-3 grid gap-3">
               <DerivedNumberField
@@ -1997,7 +2308,7 @@ export function FullCutFillFactsEditor({
               />
             </div>
           </div>
-          <div className="border border-[#B9DFC9] bg-[#F1F9F4] p-4">
+          <div className="rounded-[5px] border border-[#B9DFC9] bg-[#F1F9F4] p-4">
             <h4 className="text-sm font-bold text-[#087443]">เปรียบเทียบดินถม</h4>
             <div className="mt-3 grid gap-3">
               <OptionalNumberField
@@ -2056,9 +2367,10 @@ export function FullCutFillFactsEditor({
             onChange={(value) => updateQuality("rmseZM", value)}
           />
           <OptionalNumberField
-            label="จำนวน Check Point"
+            label="จำนวนจุดตรวจสอบ (Check Point)"
             value={quality.checkpointCount}
             onChange={(value) => updateQuality("checkpointCount", value)}
+            placeholder="จำนวนจุดที่ใช้ตรวจสอบความคลาดเคลื่อนและคำนวณ/ยืนยันค่า RMSE"
           />
           <TextField
             label="ชั้นความถูกต้อง"
@@ -2093,14 +2405,14 @@ export function FullCutFillFactsEditor({
         </div>
       </section>
 
-      <section className="rounded-[7px] border border-[#173B63] bg-[#F8FBFF] p-5 sm:p-6">
+      <section className="rounded-[7px] border border-[#00813C] bg-[#F1F9F4] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[7px] bg-[#174E80] text-white">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[7px] bg-[#00813C] text-white">
               <FactsIcon name="spark" className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-normal text-[#2A6BB5]">
+              <p className="text-[11px] font-bold uppercase tracking-normal text-[#00813C]">
                 ขั้นสุดท้าย
               </p>
               <h2 className="mt-1 text-[18px] font-bold leading-[1.25] text-[#172033]">
@@ -2114,12 +2426,34 @@ export function FullCutFillFactsEditor({
           <button
             type="button"
             onClick={openAutomationFlow}
-            className={`${compactButtonBaseClassName} gap-1.5 bg-[#174E80] text-white hover:bg-[#113B61]`}
+            disabled={missingMandatoryFields.length > 0}
+            className={`${compactButtonBaseClassName} gap-1.5 ${
+              missingMandatoryFields.length > 0
+                ? "cursor-not-allowed bg-[#CBD5E1] text-[#64748B]"
+                : "bg-[#00813C] text-white hover:bg-[#006B32]"
+            }`}
           >
             <FactsIcon name="spark" className="h-3.5 w-3.5" />
-            ประมวลผลอัตโนมัติ
+            ประมวลผลและสร้าง Canvas
           </button>
         </div>
+        {missingMandatoryFields.length > 0 ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-[7px] border border-[#F6D585] bg-[#FFF8D8] px-3 py-2">
+            <p className="text-xs font-bold leading-none text-[#7A4F08]">
+              ยังประมวลผลไม่ได้ ต้องตรวจสอบส่วน:
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {attentionSections.map((section) => (
+                <span
+                  key={section}
+                  className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-[#7A4F08] ring-1 ring-[#F6D585]"
+                >
+                  {section}
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {automationMessage ? (
           <p className="mt-3 rounded-lg border border-[#BFDBFE] bg-white px-3 py-2 text-xs font-medium text-[#174E80]">
             {automationMessage}

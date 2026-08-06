@@ -27,6 +27,7 @@ import {
   createFullCutFillId,
   createEmptySignatureRow,
 } from "@/lib/full-cut-fill/defaults";
+import { parseStationMeters } from "@/lib/full-cut-fill/format";
 import type {
   ComponentWidthVariant,
   ComponentFactBinding,
@@ -49,6 +50,7 @@ import {
   useState,
   type DragEvent,
   type FormEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 
 const inputClassName =
@@ -56,6 +58,207 @@ const inputClassName =
 
 const labelClassName =
   "mb-1 block text-[11px] font-semibold leading-[1.3] text-[#2B2B2B]";
+
+function PencilIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      aria-hidden="true"
+      className="h-3.5 w-3.5"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.8"
+    >
+      <path d="m13.5 4.5 2 2L7 15H5v-2l8.5-8.5Z" />
+      <path d="M11.75 6.25 13.75 8.25" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="h-3.5 w-3.5"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2.4"
+    >
+      <path d="m5 12 4 4L19 6" />
+    </svg>
+  );
+}
+
+function ScrubHorizontalIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="h-3.5 w-3.5"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+    >
+      <path d="M8 8 4 12l4 4" />
+      <path d="m16 8 4 4-4 4" />
+      <path d="M5 12h14" />
+    </svg>
+  );
+}
+
+function formatScrubbableNumber(value: number | null | undefined) {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "";
+  }
+  return Number(value.toFixed(1)).toString();
+}
+
+function clampScrubbableNumber(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function ScrubbableNumberInput({
+  value,
+  min,
+  max,
+  step = 1,
+  placeholder,
+  ariaLabel,
+  className = "w-full",
+  onChange,
+}: {
+  value: number | null | undefined;
+  min: number;
+  max: number;
+  step?: number;
+  placeholder?: string;
+  ariaLabel: string;
+  className?: string;
+  onChange: (value: number | null) => void;
+}) {
+  const [draft, setDraft] = useState({
+    sourceValue: value,
+    text: formatScrubbableNumber(value),
+  });
+  const dragValueRef = useRef(value ?? min);
+  const lastClientXRef = useRef(0);
+
+  const displayValue =
+    draft.sourceValue === value ? draft.text : formatScrubbableNumber(value);
+
+  function commitText(rawText = displayValue) {
+    if (rawText.trim() === "") {
+      setDraft({ sourceValue: null, text: "" });
+      onChange(null);
+      return;
+    }
+    const parsed = Number(rawText);
+    if (!Number.isFinite(parsed)) {
+      setDraft({ sourceValue: value, text: formatScrubbableNumber(value) });
+      return;
+    }
+    const next = clampScrubbableNumber(parsed, min, max);
+    setDraft({ sourceValue: next, text: formatScrubbableNumber(next) });
+    onChange(next);
+  }
+
+  function startDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    dragValueRef.current = value ?? min;
+    lastClientXRef.current = event.clientX;
+
+    function applyDelta(deltaX: number) {
+      if (deltaX === 0) return;
+      const next = clampScrubbableNumber(
+        (dragValueRef.current ?? min) + deltaX * step,
+        min,
+        max,
+      );
+      dragValueRef.current = next;
+      setDraft({ sourceValue: next, text: formatScrubbableNumber(next) });
+      onChange(next);
+    }
+
+    function handlePointerMove(moveEvent: PointerEvent) {
+      const deltaX = moveEvent.clientX - lastClientXRef.current;
+      lastClientXRef.current = moveEvent.clientX;
+      applyDelta(deltaX);
+    }
+
+    function stopDrag() {
+      document.removeEventListener("pointermove", handlePointerMove);
+      document.removeEventListener("pointerup", stopDrag);
+    }
+
+    document.addEventListener("pointermove", handlePointerMove);
+    document.addEventListener("pointerup", stopDrag, { once: true });
+  }
+
+  return (
+    <div
+      className={`flex h-9 min-w-0 overflow-hidden rounded-[5px] border border-[#E5E7EB] bg-white text-xs text-[#2B2B2B] focus-within:border-[#0869D8] focus-within:ring-1 focus-within:ring-[#0869D8] ${className}`}
+    >
+      <button
+        type="button"
+        aria-label={`Drag to adjust ${ariaLabel}`}
+        title="Drag left or right to adjust"
+        onPointerDown={startDrag}
+        className="flex w-8 shrink-0 cursor-ew-resize items-center justify-center border-r border-[#E5E7EB] text-[#5F7489] hover:bg-[#F4F8FC] hover:text-[#0F5FA8]"
+      >
+        <ScrubHorizontalIcon />
+      </button>
+      <input
+        type="text"
+        inputMode="decimal"
+        value={displayValue}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        onChange={(event) =>
+          setDraft({ sourceValue: value, text: event.target.value })
+        }
+        onBlur={() => commitText()}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            commitText();
+            event.currentTarget.blur();
+          }
+        }}
+        className="min-w-0 flex-1 border-0 bg-transparent px-3 py-2 text-xs text-[#2B2B2B] outline-none placeholder:text-[#A0AAB4]"
+      />
+    </div>
+  );
+}
+
+function getSurveySegmentDistanceKm(segment: FullCutFillSurveySegment) {
+  if (
+    segment.distanceKm !== null &&
+    Number.isFinite(segment.distanceKm) &&
+    segment.distanceKm > 0
+  ) {
+    return segment.distanceKm;
+  }
+  const startMeters = parseStationMeters(segment.startStation);
+  const endMeters = parseStationMeters(segment.endStation);
+  if (startMeters === null || endMeters === null || endMeters <= startMeters) {
+    return 0;
+  }
+  return (endMeters - startMeters) / 1000;
+}
+
+function getSurveyTotalDistanceKm(segments: FullCutFillSurveySegment[]) {
+  const total = segments.reduce(
+    (sum, segment) => sum + getSurveySegmentDistanceKm(segment),
+    0,
+  );
+  return total > 0 ? Number(total.toFixed(3)) : null;
+}
 
 const COMPONENT_TYPE_OPTIONS: {
   value: FullCutFillComponentType;
@@ -118,6 +321,7 @@ const VOLUME_METHOD_OPTIONS: { value: VolumeSummaryMethods; label: string }[] =
     { value: "both", label: "Both methods" },
     { value: "average_end_area", label: "Average End Area only" },
     { value: "surface_to_surface", label: "Surface to Surface only" },
+    { value: "boq_lidar_comparison", label: "LiDAR vs BOQ comparison" },
   ];
 
 const FIGURE_DISPLAY_OPTIONS: { value: FigureDisplayMode; label: string }[] = [
@@ -1793,15 +1997,16 @@ function factOverrideFields(
 ): OverrideField[] {
   if (component.type === "project_summary") {
     const { project } = data.facts;
+    const totalDistanceKm =
+      project.totalDistanceKm ?? getSurveyTotalDistanceKm(data.facts.surveySegments);
     return [
       { key: "project.projectName", label: "ชื่อโครงการ", value: project.projectName },
       { key: "project.highwayNumber", label: "หมายเลขทางหลวง", value: project.highwayNumber },
-      { key: "project.routeName", label: "สายทาง / ตอน", value: project.routeName },
       { key: "project.province", label: "จังหวัด", value: project.province },
       {
         key: "project.totalDistanceKm",
         label: "ระยะทางรวม",
-        value: project.totalDistanceKm,
+        value: totalDistanceKm,
         inputType: "number",
       },
       {
@@ -1814,6 +2019,44 @@ function factOverrideFields(
   }
 
   if (component.type === "volume_summary") {
+    if (component.content.methods === "boq_lidar_comparison") {
+      const methodLabel =
+        data.facts.stationCalculationMethod === "surface_to_surface"
+          ? "Surface to Surface"
+          : "Average End Area";
+      const { cut, fill } = data.facts.boqComparison;
+      const cutLidar =
+        cut.lidarCutM3 ??
+        (data.facts.stationCalculationMethod === "surface_to_surface"
+          ? data.facts.volumes.surfaceToSurface.cutM3
+          : data.facts.volumes.averageEndArea.cutM3);
+      const fillLidar =
+        fill.lidarFillM3 ??
+        (data.facts.stationCalculationMethod === "surface_to_surface"
+          ? data.facts.volumes.surfaceToSurface.fillM3
+          : data.facts.volumes.averageEndArea.fillM3);
+      return [
+        {
+          key: "boqComparison.heading",
+          label: "Heading",
+          value: `เปรียบเทียบข้อมูลปริมาณดินจากการสำรวจด้วย LiDAR (โดยใช้วิธี ${methodLabel}) กับ BOQ`,
+        },
+        { key: "boqComparison.cut.lidarCutM3", label: "LiDAR cut", value: cutLidar, inputType: "number" },
+        { key: "boqComparison.cut.boqCutM3", label: "BOQ cut", value: cut.boqCutM3, inputType: "number" },
+        {
+          key: "boqComparison.cut.note",
+          label: "Cut note",
+          value: "ปริมาณดินตัดจากการคำนวณด้วย LiDAR – สัญญา",
+        },
+        { key: "boqComparison.fill.lidarFillM3", label: "LiDAR fill", value: fillLidar, inputType: "number" },
+        { key: "boqComparison.fill.boqFillM3", label: "BOQ fill", value: fill.boqFillM3, inputType: "number" },
+        {
+          key: "boqComparison.fill.note",
+          label: "Fill note",
+          value: "ปริมาณดินถมจากการคำนวณด้วย LiDAR – สัญญา",
+        },
+      ];
+    }
     const groups = [
       ["volumes.averageEndArea", "Average End Area", data.facts.volumes.averageEndArea],
       ["volumes.surfaceToSurface", "Surface to Surface", data.facts.volumes.surfaceToSurface],
@@ -1827,13 +2070,17 @@ function factOverrideFields(
       })
       .flatMap(([prefix, label, values]) =>
         [
+          ["heading", `${label} – title`, `สำรวจโดยใช้วิธี ${label} ในระยะ 25 เมตร`],
           ["cutM3", "ดินตัด", values.cutM3],
           ["fillM3", "ดินถม", values.fillM3],
           ["netM3", "สุทธิ", values.netM3],
+          ["note", `${label} – note`, "ปริมาณที่แสดงได้รวมถนนตลอดช่วงสำรวจ"],
         ]
           .filter(([key]) => {
             const metric = String(key).replace("M3", "");
             return (
+              metric === "heading" ||
+              metric === "note" ||
               component.content.metric === "all" ||
               (component.content.metric === "cut_fill" &&
                 (metric === "cut" || metric === "fill")) ||
@@ -1842,8 +2089,15 @@ function factOverrideFields(
           })
           .map(([key, metricLabel, value]) => ({
             key: `${prefix}.${key}`,
-            label: `${label} — ${metricLabel}`,
-            value: value as number | null,
+            label:
+              key === "heading" || key === "note"
+                ? String(metricLabel)
+                : `${label} – ${metricLabel}`,
+            value: value as string | number | null,
+            inputType:
+              key === "heading" || key === "note"
+                ? "text"
+                : ("number" as const),
           })),
       );
   }
@@ -1991,11 +2245,11 @@ function ContentSourcePanel({
             <p className="text-[10px] font-bold uppercase tracking-normal text-[#28704A]">
               Content source
             </p>
-            <p className="mt-1 text-xs text-[#5F6E65]">
-              {isManualBinding
-                ? "Manual content that can be edited freely."
-                : "Generated from structured information in Facts."}
-            </p>
+            {isManualBinding ? (
+              <p className="mt-1 text-xs text-[#5F6E65]">
+                Manual content that can be edited freely.
+              </p>
+            ) : null}
           </div>
           <span className={`w-fit max-w-full px-2 py-1 text-[10px] font-bold ${badgeClass}`}>
             {factBindingStatusLabel(binding)}
@@ -2051,9 +2305,9 @@ function ContentSourcePanel({
                       ),
                     )
                   }
-                  className="text-[10px] font-bold text-[#28704A] underline"
+                  className="text-[10px] font-bold text-[#28704A]"
                 >
-                  Restore all from Facts
+                  Restore all
                 </button>
               ) : null}
             </div>
@@ -2079,7 +2333,7 @@ function ContentSourcePanel({
                         <button
                           type="button"
                           onClick={() => restoreOverride(field.key)}
-                          className="text-[#28704A] underline"
+                          className="text-[#28704A]"
                         >
                           Restore
                         </button>
@@ -2101,6 +2355,12 @@ function ContentSourcePanel({
                       />
                       <button
                         type="button"
+                        aria-label={
+                          editing
+                            ? `Finish editing ${field.label}`
+                            : `Edit ${field.label}`
+                        }
+                        title={editing ? "Done" : "Edit"}
                         onClick={() =>
                           editing
                             ? setEditingOverrideKey(null)
@@ -2108,9 +2368,9 @@ function ContentSourcePanel({
                               ? setEditingOverrideKey(field.key)
                               : setPendingOverride(field)
                         }
-                        className="min-w-14 rounded-[3px] border border-[#CBD7CF] bg-white px-2 text-[10px] font-bold text-[#43584B] hover:bg-[#EEF7F1]"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] border border-[#D7E1EA] bg-white text-[#6F8195] hover:bg-[#F4F8FC] hover:text-[#3D647E]"
                       >
-                        {editing ? "Done" : "Edit"}
+                        {editing ? <CheckIcon /> : <PencilIcon />}
                       </button>
                     </div>
                   </label>
@@ -2654,29 +2914,22 @@ function ComponentTypeFields({
           </label>
           <label className="block">
             <span className={labelClassName}>Frame height (mm)</span>
-            <input
-              type="number"
+            <ScrubbableNumberInput
               min={24}
               max={220}
               step={1}
-              value={component.content.frameHeightMm ?? ""}
+              value={component.content.frameHeightMm}
               placeholder="Automatic"
-              onChange={(e) =>
+              ariaLabel="Frame height in millimeters"
+              onChange={(frameHeightMm) =>
                 onChange((prev) =>
                   updateFullCutFillComponent(prev, component.id, "figure", {
                     content: {
-                      frameHeightMm:
-                        e.target.value === ""
-                          ? null
-                          : Math.min(
-                              220,
-                              Math.max(24, Number(e.target.value)),
-                            ),
+                      frameHeightMm,
                     },
                   }),
                 )
               }
-              className={inputClassName}
             />
           </label>
           <label className="block sm:col-span-2">
@@ -2726,17 +2979,169 @@ function ComponentTypeFields({
           </label>
         </>
       );
-    case "project_summary":
+    case "project_summary": {
+      const extraFigures = component.content.figures.filter(
+        (figure) =>
+          !surveySegments.some((segment) => segment.id === figure.segmentId),
+      );
+      const toCoordinateValue = (raw: string) => {
+        const trimmed = raw.trim();
+        if (!trimmed) return null;
+        const numeric = Number(trimmed);
+        return Number.isFinite(numeric) ? numeric : null;
+      };
+      const updateSegmentCoordinate = (
+        segmentId: string,
+        key:
+          | "startLatitude"
+          | "startLongitude"
+          | "endLatitude"
+          | "endLongitude",
+        raw: string,
+      ) => {
+        const value = toCoordinateValue(raw);
+        onChange((prev) => ({
+          ...prev,
+          facts: {
+            ...prev.facts,
+            surveySegments: prev.facts.surveySegments.map((segment) =>
+              segment.id === segmentId ? { ...segment, [key]: value } : segment,
+            ),
+          },
+        }));
+      };
+      const addSummaryFigure = () => {
+        const nextIndex = extraFigures.length + 1;
+        onChange((prev) =>
+          updateFullCutFillComponent(prev, component.id, "project_summary", {
+            content: {
+              figures: [
+                ...component.content.figures,
+                {
+                  id: createFullCutFillId("summary-figure"),
+                  segmentId: "",
+                  figure: {
+                    assetId: "",
+                    storagePath: "",
+                    url: "",
+                    alt: "",
+                    caption: "",
+                    figureLabel: `รูปภาพเพิ่มเติม ${nextIndex}`,
+                    credit: "",
+                    displayMode: "contain",
+                    captionPlacement: "bottom",
+                    frameHeightMm: 58,
+                  },
+                },
+              ],
+            },
+          }),
+        );
+      };
       return (
         <>
           <div className="sm:col-span-2 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className={labelClassName}>พิกัดช่วงสำรวจ</p>
+                <p className="text-xs leading-relaxed text-[#6B7280]">
+                  ใช้แสดง Latitude / Longitude ใต้กิโลเมตรเริ่มต้นและสิ้นสุด
+                </p>
+              </div>
+            </div>
+            {surveySegments.length === 0 ? (
+              <p className="border border-dashed border-[#D1D5DB] px-3 py-3 text-xs text-[#6B7280]">
+                เพิ่มช่วงสำรวจในข้อมูลโครงการก่อนจึงจะใส่พิกัดได้
+              </p>
+            ) : (
+              surveySegments.map((segment, index) => (
+                <div
+                  key={segment.id}
+                  className="grid gap-3 rounded-[5px] border border-[#D8E1DB] bg-white p-3 sm:grid-cols-2"
+                >
+                  <p className="text-sm font-bold text-[#2B2B2B] sm:col-span-2">
+                    {segment.label || `ช่วงที่ ${index + 1}`}
+                  </p>
+                  <label className="block">
+                    <span className={labelClassName}>Start latitude</span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={segment.startLatitude ?? ""}
+                      placeholder="14.874947"
+                      onChange={(event) =>
+                        updateSegmentCoordinate(
+                          segment.id,
+                          "startLatitude",
+                          event.target.value,
+                        )
+                      }
+                      className={inputClassName}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className={labelClassName}>Start longitude</span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={segment.startLongitude ?? ""}
+                      placeholder="105.092980"
+                      onChange={(event) =>
+                        updateSegmentCoordinate(
+                          segment.id,
+                          "startLongitude",
+                          event.target.value,
+                        )
+                      }
+                      className={inputClassName}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className={labelClassName}>End latitude</span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={segment.endLatitude ?? ""}
+                      placeholder="14.874947"
+                      onChange={(event) =>
+                        updateSegmentCoordinate(
+                          segment.id,
+                          "endLatitude",
+                          event.target.value,
+                        )
+                      }
+                      className={inputClassName}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className={labelClassName}>End longitude</span>
+                    <input
+                      type="number"
+                      step="any"
+                      value={segment.endLongitude ?? ""}
+                      placeholder="105.092980"
+                      onChange={(event) =>
+                        updateSegmentCoordinate(
+                          segment.id,
+                          "endLongitude",
+                          event.target.value,
+                        )
+                      }
+                      className={inputClassName}
+                    />
+                  </label>
+                </div>
+              ))
+            )}
+          </div>
+          <div className="sm:col-span-2 space-y-3">
             <div>
               <p className={labelClassName}>
-                รูปภาพตามช่วงสำรวจ ({surveySegments.length} รูป)
+                รูปภาพ Project summary
               </p>
               <p className="text-xs leading-relaxed text-[#6B7280]">
-                ระบบสร้างช่องรูปตามจำนวนช่วงสำรวจโดยอัตโนมัติ
-                แต่ละรูปปรับความสูงได้โดยคงสัดส่วนเดิม
+                เพิ่มรูปตามช่วงสำรวจหรือรูปเพิ่มเติมได้
+                และปรับความสูงของกรอบรูปได้เป็นมิลลิเมตร
               </p>
             </div>
             {surveySegments.map((segment, index) => {
@@ -2747,7 +3152,7 @@ function ComponentTypeFields({
                 return (
                   <div
                     key={segment.id}
-                    className="border border-[#D8E1DB] bg-white p-3"
+                    className="rounded-[5px] border border-[#D8E1DB] bg-white p-3"
                   >
                     <p className="mb-2 text-sm font-bold text-[#2B2B2B]">
                       {segment.label || `ช่วงที่ ${index + 1}`}
@@ -2793,16 +3198,13 @@ function ComponentTypeFields({
                     />
                     <label className="mt-3 block">
                       <span className={labelClassName}>Frame height (mm)</span>
-                      <input
-                        type="number"
+                      <ScrubbableNumberInput
                         min={24}
                         max={220}
                         value={58}
-                        onChange={(event) => {
-                          const frameHeightMm = Math.min(
-                            220,
-                            Math.max(24, Number(event.target.value) || 58),
-                          );
+                        ariaLabel={`Frame height for ${segment.label || `survey segment ${index + 1}`}`}
+                        onChange={(value) => {
+                          const frameHeightMm = value ?? 58;
                           onChange((prev) =>
                             updateFullCutFillComponent(
                               prev,
@@ -2836,7 +3238,6 @@ function ComponentTypeFields({
                             ),
                           );
                         }}
-                        className={inputClassName}
                       />
                     </label>
                   </div>
@@ -2845,7 +3246,7 @@ function ComponentTypeFields({
               return (
                 <div
                   key={item.id}
-                  className="grid gap-3 border border-[#D8E1DB] bg-white p-3 sm:grid-cols-2"
+                  className="grid gap-3 rounded-[5px] border border-[#D8E1DB] bg-white p-3 sm:grid-cols-2"
                 >
                   <div className="sm:col-span-2 flex items-center justify-between gap-3">
                     <p className="text-sm font-bold text-[#2B2B2B]">
@@ -2941,14 +3342,13 @@ function ComponentTypeFields({
                     </label>
                     <label className="block">
                       <span className={labelClassName}>Frame height (mm)</span>
-                      <input
-                        type="number"
+                      <ScrubbableNumberInput
                         min={24}
                         max={220}
-                        value={item.figure.frameHeightMm ?? ""}
+                        value={item.figure.frameHeightMm}
                         placeholder="Automatic"
-                        onChange={(event) => {
-                          const raw = event.target.value;
+                        ariaLabel={`Frame height for ${segment.label || item.figure.figureLabel || "Project summary image"}`}
+                        onChange={(frameHeightMm) => {
                           onChange((prev) =>
                             updateFullCutFillComponent(
                               prev,
@@ -2963,13 +3363,7 @@ function ComponentTypeFields({
                                             ...figure,
                                             figure: {
                                               ...figure.figure,
-                                              frameHeightMm:
-                                                raw === ""
-                                                  ? null
-                                                  : Math.min(
-                                                      220,
-                                                      Math.max(24, Number(raw)),
-                                                    ),
+                                              frameHeightMm,
                                             },
                                           }
                                         : figure,
@@ -2979,7 +3373,6 @@ function ComponentTypeFields({
                             ),
                           );
                         }}
-                        className={inputClassName}
                       />
                     </label>
                   </div>
@@ -2991,9 +3384,152 @@ function ComponentTypeFields({
                 เพิ่มช่วงสำรวจในข้อมูลโครงการก่อนจึงจะเพิ่มรูปแยกตามช่วงได้
               </p>
             ) : null}
+            {extraFigures.map((item, index) => (
+              <div
+                key={item.id}
+                className="grid gap-3 rounded-[5px] border border-[#D8E1DB] bg-white p-3 sm:grid-cols-2"
+              >
+                <div className="sm:col-span-2 flex items-center justify-between gap-3">
+                  <p className="text-sm font-bold text-[#2B2B2B]">
+                    {item.figure.figureLabel || `รูปภาพเพิ่มเติม ${index + 1}`}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChange((prev) =>
+                        updateFullCutFillComponent(
+                          prev,
+                          component.id,
+                          "project_summary",
+                          {
+                            content: {
+                              figures: component.content.figures.filter(
+                                (figure) => figure.id !== item.id,
+                              ),
+                            },
+                          },
+                        ),
+                      )
+                    }
+                    className="text-xs font-semibold text-[#D9363E]"
+                  >
+                    Remove
+                  </button>
+                </div>
+                <ImageUploadField
+                  label="Image"
+                  value={item.figure.url}
+                  onChange={(url) =>
+                    onChange((prev) =>
+                      updateFullCutFillComponent(
+                        prev,
+                        component.id,
+                        "project_summary",
+                        {
+                          content: {
+                            figures: component.content.figures.map((figure) =>
+                              figure.id === item.id
+                                ? {
+                                    ...figure,
+                                    figure: {
+                                      ...figure.figure,
+                                      url,
+                                      storagePath: "",
+                                      assetId: "",
+                                    },
+                                  }
+                                : figure,
+                            ),
+                          },
+                        },
+                      ),
+                    )
+                  }
+                  previewClassName="h-36 w-full"
+                  objectFit="contain"
+                />
+                <div className="space-y-3">
+                  <label className="block">
+                    <span className={labelClassName}>Label</span>
+                    <input
+                      value={item.figure.figureLabel}
+                      onChange={(event) =>
+                        onChange((prev) =>
+                          updateFullCutFillComponent(
+                            prev,
+                            component.id,
+                            "project_summary",
+                            {
+                              content: {
+                                figures: component.content.figures.map(
+                                  (figure) =>
+                                    figure.id === item.id
+                                      ? {
+                                          ...figure,
+                                          figure: {
+                                            ...figure.figure,
+                                            figureLabel: event.target.value,
+                                          },
+                                        }
+                                      : figure,
+                                ),
+                              },
+                            },
+                          ),
+                        )
+                      }
+                      className={inputClassName}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className={labelClassName}>Frame height (mm)</span>
+                    <ScrubbableNumberInput
+                      min={24}
+                      max={220}
+                      value={item.figure.frameHeightMm}
+                      placeholder="Automatic"
+                      ariaLabel={`Frame height for ${item.figure.figureLabel || "Project summary image"}`}
+                      onChange={(frameHeightMm) => {
+                        onChange((prev) =>
+                          updateFullCutFillComponent(
+                            prev,
+                            component.id,
+                            "project_summary",
+                            {
+                              content: {
+                                figures: component.content.figures.map(
+                                  (figure) =>
+                                    figure.id === item.id
+                                      ? {
+                                          ...figure,
+                                          figure: {
+                                            ...figure.figure,
+                                            frameHeightMm,
+                                          },
+                                        }
+                                      : figure,
+                                ),
+                              },
+                            },
+                          ),
+                        );
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={addSummaryFigure}
+              className="inline-flex h-8 items-center justify-center rounded-[5px] border border-[#0F5E9C] bg-white px-3 text-xs font-semibold text-[#0F5E9C] transition hover:bg-[#EFF6FF]"
+            >
+              + Add image
+            </button>
           </div>
         </>
       );
+    }
     case "mass_balance_summary":
       return (
         <>

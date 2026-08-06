@@ -56,6 +56,41 @@ type MenuPosition = {
 const MENU_GAP = 5;
 const VIEWPORT_MARGIN = 8;
 const DESIRED_MENU_HEIGHT = 240;
+const STRUCTURED_LABEL_PREFIXES = [
+  "เปรียบเทียบ LiDAR กับ BOQ",
+  "Calculation methodology",
+  "Surface to Surface",
+  "Average End Area",
+  "ทั้งสองวิธี",
+];
+
+function renderStructuredOptionLabel(label: string, compact = false) {
+  const prefix = STRUCTURED_LABEL_PREFIXES.find(
+    (candidate) =>
+      label === candidate || label.startsWith(`${candidate} `),
+  );
+
+  if (!prefix) return label;
+
+  const detail = label.slice(prefix.length).trim();
+  if (!detail) {
+    return <span className="truncate font-semibold">{prefix}</span>;
+  }
+
+  return compact ? (
+    <span className="flex min-w-0 items-baseline gap-1">
+      <span className="truncate font-semibold">{prefix}</span>
+      <span className="truncate font-normal text-[#64748B]">{detail}</span>
+    </span>
+  ) : (
+    <span className="min-w-0">
+      <span className="block truncate font-semibold">{prefix}</span>
+      <span className="mt-0.5 block truncate text-[0.92em] font-normal text-[#64748B]">
+        {detail}
+      </span>
+    </span>
+  );
+}
 
 export function FullCutFillSelect({
   value,
@@ -84,9 +119,17 @@ export function FullCutFillSelect({
 
     const rect = button.getBoundingClientRect();
     const computedStyle = window.getComputedStyle(button);
+    const editorHeaderBottom =
+      document
+        .querySelector(".fcf-report-editor > header")
+        ?.getBoundingClientRect().bottom ?? 0;
+    const minMenuTop = Math.max(
+      VIEWPORT_MARGIN,
+      editorHeaderBottom + VIEWPORT_MARGIN,
+    );
     const spaceBelow =
       window.innerHeight - rect.bottom - MENU_GAP - VIEWPORT_MARGIN;
-    const spaceAbove = rect.top - MENU_GAP - VIEWPORT_MARGIN;
+    const spaceAbove = rect.top - MENU_GAP - minMenuTop;
     const openAbove =
       spaceBelow < 140 && spaceAbove > Math.max(spaceBelow, 140);
     const maxHeight = Math.max(
@@ -101,7 +144,7 @@ export function FullCutFillSelect({
       ),
       top: openAbove
         ? Math.max(
-            VIEWPORT_MARGIN,
+            minMenuTop,
             rect.top - MENU_GAP - Math.min(DESIRED_MENU_HEIGHT, spaceAbove),
           )
         : rect.bottom + MENU_GAP,
@@ -131,15 +174,19 @@ export function FullCutFillSelect({
         setOpen(false);
       }
     };
-    const handleViewportChange = () => updateMenuPosition();
+    const handleResize = () => updateMenuPosition();
+    const handleScroll = (event: Event) => {
+      if (menuRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+    };
 
     document.addEventListener("pointerdown", handlePointerDown);
-    window.addEventListener("resize", handleViewportChange);
-    window.addEventListener("scroll", handleViewportChange, true);
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("scroll", handleScroll, true);
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
-      window.removeEventListener("resize", handleViewportChange);
-      window.removeEventListener("scroll", handleViewportChange, true);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("scroll", handleScroll, true);
     };
   }, [open, updateMenuPosition]);
 
@@ -240,8 +287,10 @@ export function FullCutFillSelect({
         onKeyDown={handleKeyDown}
         className={`fcf-custom-select-trigger flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       >
-        <span className="min-w-0 flex-1 truncate">
-          {selectedOption?.label ?? "Select an option"}
+        <span className="min-w-0 flex-1 truncate font-semibold">
+          {selectedOption
+            ? renderStructuredOptionLabel(selectedOption.label, true)
+            : "Select an option"}
         </span>
         <svg
           aria-hidden="true"
@@ -293,9 +342,11 @@ export function FullCutFillSelect({
                     onClick={() => selectOption(index)}
                     className={`flex w-full items-center gap-2 rounded-[3px] px-3 py-2 text-left text-[#2B2B2B] disabled:cursor-not-allowed disabled:opacity-40 ${
                       active ? "bg-[#EAF3FD]" : "bg-white"
-                    }`}
+                    } ${selected ? "font-semibold" : "font-normal"}`}
                   >
-                    <span className="min-w-0 flex-1">{option.label}</span>
+                    <span className="min-w-0 flex-1">
+                      {renderStructuredOptionLabel(option.label)}
+                    </span>
                     {selected ? (
                       <svg
                         aria-hidden="true"

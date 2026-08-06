@@ -77,8 +77,10 @@ export function normalizeComponentFactBinding(
   }
   const isManualPreset = fallbackPresetId.endsWith(".manual");
   const requestedMode =
-    raw.mode === "manual" || raw.mode === "customized"
-      ? raw.mode
+    raw.mode === "manual" && isManualPreset
+      ? "manual"
+      : raw.mode === "customized"
+        ? "customized"
       : isManualPreset
         ? "manual"
         : "linked";
@@ -216,6 +218,7 @@ export function getFactBindingPresets(
         ["average_end_area", "Average End Area"],
         ["surface_to_surface", "Surface to Surface"],
         ["both", "ทั้งสองวิธี"],
+        ["boq_lidar_comparison", "เปรียบเทียบ LiDAR กับ BOQ"],
       ];
       const metrics: Array<[VolumeSummaryMetric, string]> = [
         ["all", "ตัด ถม และสุทธิ"],
@@ -225,14 +228,23 @@ export function getFactBindingPresets(
         ["net", "ปริมาณสุทธิ"],
       ];
       return methods.flatMap(([method, methodLabel]) =>
-        metrics.map(([metric, metricLabel]) => ({
-          id: `volume.${method}.${metric}`,
-          label:
-            method === "both" && metric === "cut_fill"
-              ? "ทั้งสองวิธี ตัด ถม"
-              : `${methodLabel} — ${metricLabel}`,
-          description: "ค่าปริมาตรที่คำนวณและจัดเก็บใน Facts",
-        })),
+        method === "boq_lidar_comparison"
+          ? [
+              {
+                id: "volume.boq_lidar_comparison.all",
+                label: methodLabel,
+                description:
+                  "สรุปปริมาณดินตัดและดินถมจาก LiDAR เทียบกับ BOQ",
+              },
+            ]
+          : metrics.map(([metric, metricLabel]) => ({
+              id: `volume.${method}.${metric}`,
+              label:
+                method === "both" && metric === "cut_fill"
+                  ? "ทั้งสองวิธี ตัด ถม"
+                  : `${methodLabel} ${metricLabel}`,
+              description: "ค่าปริมาตรที่คำนวณและจัดเก็บใน Facts",
+            })),
       );
     }
     case "mass_balance_summary":
@@ -285,13 +297,13 @@ export function getFactBindingPresets(
         },
         {
           id: "table.survey_setup",
-          label: "Calculation methodology — setup",
+          label: "Calculation methodology setup",
           description:
             "Existing and reference surfaces, software, methods, AEA interval, and units from Facts",
         },
         {
           id: "table.reference_volume_methodology",
-          label: "Calculation methodology — reference volume",
+          label: "Calculation methodology reference volume",
           description:
             "Reference volume, material, truck capacity, and loading assumptions from Facts",
         },
@@ -441,5 +453,5 @@ export function factBindingStatusLabel(
   binding: ComponentFactBinding | undefined,
 ): string {
   if (!binding || binding.mode === "manual") return "Manual";
-  return binding.mode === "customized" ? "Customized" : "Linked to Facts";
+  return binding.mode === "customized" ? "Customized" : "Linked to ข้อมูลโครงการ";
 }
